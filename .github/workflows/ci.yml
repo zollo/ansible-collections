@@ -81,10 +81,24 @@ jobs:
           name: zollo-${{ matrix.collection }}
           path: dist/*.tar.gz
 
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r docs/requirements.txt
+      - run: docs/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docs
+          path: docs/build/html
+
   # The one check to require in branch protection.
   all-green:
     if: always()
-    needs: [discover, lint, test, build]
+    needs: [discover, lint, test, build, docs]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')

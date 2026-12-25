@@ -123,6 +123,14 @@ ansible-galaxy collection build --output-path /tmp
 On WSL, `ansible-test --docker` crashes while it reads the mount table. Use
 `--venv --python 3.14` there, or whichever Python is installed. CI runs the Docker variant.
 
+Build the HTML documentation of all collections into `docs/build/html` from the repository root. It
+comes from the module documentation, and CI fails on any warning:
+
+```bash
+pip install -r docs/requirements.txt
+docs/build.sh
+```
+
 ## Changes and releases
 
 - Branches are `feature/...` or `fix/...`. Commits and pull request titles follow

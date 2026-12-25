@@ -9,3 +9,7 @@ __pycache__/
 /ansible_collections/*/*/tests/output/
 /ansible_collections/*/*/changelogs/.plugin-cache.yaml
 *.tar.gz
+
+# docs/build.sh
+/docs/build/
+/docs/rst/collections/
