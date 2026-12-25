@@ -8,7 +8,17 @@ ARTEX runs offensive tooling. Only point it at systems you are authorized to tes
 
 ## Included content
 
-The collection has the shared authentication code. It has no modules or roles yet.
+| Module | Purpose |
+| --- | --- |
+| `zollo.artex.company` | Create and delete companies and manage their scope rules |
+| `zollo.artex.company_info` | Get companies |
+| `zollo.artex.task` | Create, change, pause, resume and delete penetration test tasks |
+| `zollo.artex.task_info` | Get tasks and their status |
+| `zollo.artex.finding` | Review or delete a finding |
+| `zollo.artex.finding_info` | Get findings |
+
+Run `ansible-doc zollo.artex.task` for the options and examples of a module. The collection has no
+roles yet.
 
 ## Requirements
 
@@ -43,6 +53,33 @@ Every module takes the same connection options. Those with an environment variab
 
 Set `token` or `password`. With `password`, each task logs in and logs out again, so prefer a
 token in playbooks with many tasks. Keep both in Ansible Vault or another secret store.
+
+Set the connection once for a whole play with the `artex` action group:
+
+```yaml
+- name: Test the Acme shop
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/zollo.artex.artex:
+      url: https://artex.example.com
+      token: "{{ artex_token }}"
+  tasks:
+    - name: Create the company
+      zollo.artex.company:
+        name: Acme
+        scope:
+          - value: acme.example
+      register: acme
+
+    - name: Start the penetration test
+      zollo.artex.task:
+        name: Acme shop
+        goal: >-
+          Assess https://shop.acme.example for authentication bypass. Success is a reproducible
+          request that reaches an authenticated page without valid credentials.
+        company_ids: ["{{ acme.company.id }}"]
+```
 
 ## Release notes
 
