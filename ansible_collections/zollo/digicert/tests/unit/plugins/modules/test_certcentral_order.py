@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import datetime
+
 import pytest
 
 from ansible_collections.zollo.digicert.plugins.modules import (
@@ -86,6 +88,65 @@ def test_order_without_csr_fails_only_when_nothing_matches(run, certcentral):
     assert "Set csr" in run(certcentral_order, **options)["msg"]
     certcentral.add_order()
     assert not run(certcentral_order, **options)["changed"]
+
+
+def in_days(days):
+    return (datetime.datetime.now(datetime.UTC) + datetime.timedelta(days)).date()
+
+
+@pytest.mark.parametrize(
+    "certificate_days, order_days, renew_days, action",
+    [
+        (20, 200, None, "none"),
+        (31, 200, 30, "none"),
+        (30, 200, 30, "reissue"),
+        (30, 31, 30, "reissue"),
+        (30, 30, 30, "renew"),
+        (5, 5, 30, "renew"),
+    ],
+)
+def test_expiring_certificate_is_replaced(
+    run, certcentral, certificate_days, order_days, renew_days, action
+):
+    certcentral.add_order(
+        dns_names=["example.com"],
+        days_remaining=certificate_days,
+        order_valid_till=str(in_days(order_days)),
+    )
+    options = {**ORDER, "renew_days": renew_days}
+    checked = run(certcentral_order, check=True, **options)
+    assert (checked["action"], checked["changed"]) == (action, action != "none")
+    assert certcentral.writes == []
+
+    result = run(certcentral_order, **options)
+    assert result["action"] == action
+    if action == "reissue":
+        assert certcentral.writes == [
+            (
+                "POST",
+                "/order/certificate/1/reissue",
+                {
+                    "certificate": {
+                        "common_name": "www.example.com",
+                        "dns_names": ["example.com"],
+                        "csr": "CSR",
+                        "signature_hash": "sha256",
+                    }
+                },
+            )
+        ]
+    if action == "renew":
+        assert result["order"]["id"] == 2
+        assert certcentral.writes[0][2]["renewal_of_order_id"] == 1
+    # The reissue waits for approval and the renewal is pending, and both must count.
+    assert not run(certcentral_order, **options)["changed"]
+
+
+def test_replacement_needs_a_csr(run, certcentral):
+    certcentral.add_order(days_remaining=1, order_valid_till=str(in_days(200)))
+    options = {"product_name_id": "ssl_basic", "common_name": "www.example.com", "renew_days": 30}
+    result = run(certcentral_order, **options)
+    assert result["msg"] == "Order 1 is about to expire. Set csr to reissue the certificate."
 
 
 @pytest.mark.parametrize(

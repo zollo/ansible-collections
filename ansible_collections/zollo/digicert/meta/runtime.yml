@@ -8,3 +8,12 @@ action_groups:
     - certcentral_domain_info
     - certcentral_order
     - certcentral_order_info
+    - certcentral_organization_info
+  private_ca:
+    - private_ca_authority_info
+    - private_ca_certificate
+    - private_ca_template_info
+  trust_lifecycle:
+    - trust_lifecycle_certificate
+    - trust_lifecycle_certificate_info
+    - trust_lifecycle_profile_info

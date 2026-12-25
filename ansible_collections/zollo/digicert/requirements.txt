@@ -1,3 +1,5 @@
 # ansible-builder installs this file into execution environments.
 # The SDK is not on PyPI, so install it from its GitHub release.
 digicert-python @ https://github.com/zollo/digicert-python/releases/download/v0.1.0/digicert_python-0.1.0-py3-none-any.whl
+# For the modules that keep a certificate file valid.
+cryptography>=42

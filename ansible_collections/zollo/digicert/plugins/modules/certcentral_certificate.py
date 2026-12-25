@@ -83,29 +83,17 @@ dest:
   sample: /etc/ssl/certs/www.example.com.pem
 """
 
-import os
-import tempfile
-
 from ansible.module_utils.basic import AnsibleModule
 
 from ansible_collections.zollo.digicert.plugins.module_utils.auth import (
     certcentral_argument_spec,
     certcentral_client,
 )
-
-
-def write_file(module: AnsibleModule, dest: str, content: bytes) -> bool:
-    """Write the file if its content differs, and return whether it did."""
-    if os.path.exists(dest):
-        with open(dest, "rb") as handle:
-            if handle.read() == content:
-                return False
-    if not module.check_mode:
-        descriptor, temporary = tempfile.mkstemp(dir=module.tmpdir)
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(content)
-        module.atomic_move(temporary, dest, unsafe_writes=module.params["unsafe_writes"])
-    return True
+from ansible_collections.zollo.digicert.plugins.module_utils.certificate_file import (
+    apply_attributes,
+    check_destination,
+    write_file,
+)
 
 
 def main() -> None:
@@ -128,10 +116,7 @@ def main() -> None:
     )
     params = module.params
     dest = params["dest"]
-    if os.path.isdir(dest):
-        module.fail_json(msg=f"dest must be a file, but {dest} is a directory.")
-    if not os.path.isdir(os.path.dirname(os.path.abspath(dest))):
-        module.fail_json(msg=f"The directory of {dest} does not exist.")
+    check_destination(module, dest)
 
     with certcentral_client(module) as client:
         if params["order_id"] is None:
@@ -139,11 +124,7 @@ def main() -> None:
         else:
             content = client.certificates.download_by_order(params["order_id"], params["format"])
 
-    changed = write_file(module, dest, content)
-    if os.path.exists(dest):
-        changed = module.set_fs_attributes_if_different(
-            module.load_file_common_arguments(params), changed
-        )
+    changed = apply_attributes(module, dest, write_file(module, dest, content))
     module.exit_json(changed=changed, dest=dest)
 
 

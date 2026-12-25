@@ -1,0 +1,70 @@
+---
+- name: Test the Private CA modules
+  when: private_ca_api_key | default('') | length > 0
+  module_defaults:
+    group/zollo.digicert.private_ca:
+      api_key: "{{ private_ca_api_key }}"
+      base_url: "{{ private_ca_base_url }}"
+  block:
+    - name: Get the CAs
+      zollo.digicert.private_ca_authority_info:
+      register: authorities
+
+    - name: Get the templates
+      zollo.digicert.private_ca_template_info:
+      register: templates
+
+    - name: Create a key and a certificate signing request
+      ansible.builtin.command:
+        cmd: >-
+          openssl req -new -newkey rsa:2048 -nodes -subj /CN=ansible-test.example.com
+          -keyout {{ output_dir }}/private_ca.key -out {{ output_dir }}/private_ca.csr
+        creates: "{{ output_dir }}/private_ca.csr"
+
+    - name: Issue a certificate
+      zollo.digicert.private_ca_certificate: &certificate
+        issuer_id: "{{ private_ca_issuer_id }}"
+        template_id: "{{ private_ca_template_id }}"
+        csr: "{{ lookup('ansible.builtin.file', output_dir ~ '/private_ca.csr') }}"
+        common_name: ansible-test.example.com
+        dns_names: [ansible-test.example.com]
+        validity_days: 2
+        renew_days: 0
+        dest: "{{ output_dir }}/private_ca.pem"
+        mode: "0644"
+      register: issued
+
+    - name: Issue the certificate again
+      zollo.digicert.private_ca_certificate: *certificate
+      register: repeated
+
+    - name: Revoke the certificate
+      zollo.digicert.private_ca_certificate: &revocation
+        state: revoked
+        certificate_id: "{{ issued.certificate_id }}"
+        revocation_reason: cessation_of_operation
+      register: revoked
+
+    - name: Revoke the certificate again
+      zollo.digicert.private_ca_certificate: *revocation
+      register: still_revoked
+
+    - name: See whether the revoked certificate would be replaced
+      zollo.digicert.private_ca_certificate: *certificate
+      check_mode: true
+      register: replaced
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - private_ca_issuer_id in authorities.authorities | map(attribute='id')
+          - private_ca_template_id in templates.templates | map(attribute='id')
+          - issued is changed
+          - issued.reason == 'missing'
+          - repeated is not changed
+          # The module warns when DigiCert does not find the certificate by its serial number.
+          - repeated.warnings is not defined
+          - repeated.serial_number == issued.serial_number
+          - revoked is changed
+          - still_revoked is not changed
+          - replaced.reason == 'revoked'
