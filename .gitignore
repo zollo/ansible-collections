@@ -12,4 +12,5 @@ __pycache__/
 
 # docs/build.sh
 /docs/build/
-/docs/rst/collections/
+/docs/build.log
+/docs/pages/

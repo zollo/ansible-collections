@@ -7,7 +7,7 @@ Joe Zollo's Ansible collections, one directory each under `ansible_collections/z
 | [`zollo.artex`](ansible_collections/zollo/artex/) | ARTEX penetration testing servers | [artex-python](https://github.com/zollo/artex-python) |
 | [`zollo.digicert`](ansible_collections/zollo/digicert/) | DigiCert CertCentral, Private CA and Trust Lifecycle Manager | [digicert-python](https://github.com/zollo/digicert-python) |
 
-The `README.md` of each collection lists its modules.
+The [documentation site](https://zollo.github.io/ansible-collections/) covers every module.
 
 ## Install
 
