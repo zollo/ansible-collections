@@ -1,0 +1,82 @@
+---
+- name: Test the mcp_server module
+  module_defaults:
+    group/zollo.artex.artex:
+      url: "{{ artex_url }}"
+      password: "{{ artex_password }}"
+  block:
+    - name: Create a server in check mode
+      zollo.artex.mcp_server:
+        name: ansible-test
+        transport: http
+        server_url: https://192.0.2.10/mcp
+        enabled: false
+        env:
+          Authorization: not-a-token
+      register: checked
+      check_mode: true
+
+    - name: Create a server
+      zollo.artex.mcp_server:
+        name: ansible-test
+        transport: http
+        server_url: https://192.0.2.10/mcp
+        enabled: false
+        env:
+          Authorization: not-a-token
+      register: created
+
+    - name: Create the server again
+      zollo.artex.mcp_server:
+        name: ansible-test
+        transport: http
+        server_url: https://192.0.2.10/mcp
+        enabled: false
+        env:
+          Authorization: not-a-token
+      register: repeated
+
+    - name: Change the server
+      zollo.artex.mcp_server:
+        name: ansible-test
+        timeout_seconds: 30
+      register: changed
+
+    - name: Change the server again
+      zollo.artex.mcp_server:
+        name: ansible-test
+        timeout_seconds: 30
+      register: unchanged
+
+    - name: Delete the server
+      zollo.artex.mcp_server:
+        name: ansible-test
+        state: absent
+      register: deleted
+
+    - name: Delete the server again
+      zollo.artex.mcp_server:
+        name: ansible-test
+        state: absent
+      register: missing
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - checked is changed
+          - created is changed
+          - created.server.url == 'https://192.0.2.10/mcp'
+          - not created.server.enabled
+          - repeated is not changed
+          - changed is changed
+          - changed.server.timeout_seconds == 30
+          - changed.server.env.keys() | list == ['Authorization']
+          - unchanged is not changed
+          - deleted is changed
+          - missing is not changed
+
+  always:
+    - name: Remove what is left of a failed run
+      zollo.artex.mcp_server:
+        name: ansible-test
+        state: absent

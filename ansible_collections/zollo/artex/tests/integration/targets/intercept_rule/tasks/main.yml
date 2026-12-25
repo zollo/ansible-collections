@@ -1,0 +1,88 @@
+---
+- name: Test the intercept_rule module
+  module_defaults:
+    group/zollo.artex.artex:
+      url: "{{ artex_url }}"
+      password: "{{ artex_password }}"
+  block:
+    - name: Create a rule in check mode
+      zollo.artex.intercept_rule:
+        name: ansible-test
+        action: ask
+        match_type: argv
+        pattern: '["git", "push"]'
+        decision_message: Made by ansible-test
+        timeout_action: deny
+        timeout_seconds: 60
+      register: checked
+      check_mode: true
+
+    - name: Create a rule
+      zollo.artex.intercept_rule:
+        name: ansible-test
+        action: ask
+        match_type: argv
+        pattern: '["git", "push"]'
+        decision_message: Made by ansible-test
+        timeout_action: deny
+        timeout_seconds: 60
+      register: created
+
+    - name: Create the rule again
+      zollo.artex.intercept_rule:
+        name: ansible-test
+        action: ask
+        match_type: argv
+        pattern: '["git", "push"]'
+        decision_message: Made by ansible-test
+        timeout_action: deny
+        timeout_seconds: 60
+      register: repeated
+
+    - name: Change the rule
+      zollo.artex.intercept_rule:
+        name: ansible-test
+        action: deny
+        timeout_action: none
+      register: changed
+
+    - name: Change the rule again
+      zollo.artex.intercept_rule:
+        name: ansible-test
+        action: deny
+        timeout_action: none
+      register: unchanged
+
+    - name: Delete the rule
+      zollo.artex.intercept_rule:
+        name: ansible-test
+        state: absent
+      register: deleted
+
+    - name: Delete the rule again
+      zollo.artex.intercept_rule:
+        name: ansible-test
+        state: absent
+      register: missing
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - checked is changed
+          - created is changed
+          - created.rule.pattern == '["git", "push"]'
+          - created.rule.timeout_enabled
+          - repeated is not changed
+          - changed is changed
+          - changed.rule.action == 'deny'
+          - not changed.rule.timeout_enabled
+          - changed.rule.message == 'Made by ansible-test'
+          - unchanged is not changed
+          - deleted is changed
+          - missing is not changed
+
+  always:
+    - name: Remove what is left of a failed run
+      zollo.artex.intercept_rule:
+        name: ansible-test
+        state: absent

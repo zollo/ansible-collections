@@ -1,0 +1,69 @@
+---
+- name: Test the Trust Lifecycle Manager modules
+  when: trust_lifecycle_api_key | default('') | length > 0
+  module_defaults:
+    group/zollo.digicert.trust_lifecycle:
+      api_key: "{{ trust_lifecycle_api_key }}"
+      base_url: "{{ trust_lifecycle_base_url }}"
+  block:
+    - name: Get the profiles
+      zollo.digicert.trust_lifecycle_profile_info:
+      register: profiles
+
+    - name: Get the issued certificates
+      zollo.digicert.trust_lifecycle_certificate_info:
+        status: issued
+
+    - name: Create a key and a certificate signing request
+      ansible.builtin.command:
+        cmd: >-
+          openssl req -new -newkey rsa:2048 -nodes -subj /CN=ansible-test.example.com
+          -keyout {{ output_dir }}/trust_lifecycle.key -out {{ output_dir }}/trust_lifecycle.csr
+        creates: "{{ output_dir }}/trust_lifecycle.csr"
+
+    - name: Issue a certificate
+      zollo.digicert.trust_lifecycle_certificate: &certificate
+        profile_id: "{{ trust_lifecycle_profile_id }}"
+        seat_id: "{{ trust_lifecycle_seat_id }}"
+        csr: "{{ lookup('ansible.builtin.file', output_dir ~ '/trust_lifecycle.csr') }}"
+        common_name: ansible-test.example.com
+        dns_names: [ansible-test.example.com]
+        validity_days: 2
+        renew_days: 0
+        dest: "{{ output_dir }}/trust_lifecycle.pem"
+        mode: "0644"
+      register: issued
+
+    - name: Issue the certificate again
+      zollo.digicert.trust_lifecycle_certificate: *certificate
+      register: repeated
+
+    - name: Revoke the certificate
+      zollo.digicert.trust_lifecycle_certificate: &revocation
+        state: revoked
+        serial_number: "{{ issued.serial_number }}"
+        revocation_reason: cessation_of_operation
+      register: revoked
+
+    - name: Revoke the certificate again
+      zollo.digicert.trust_lifecycle_certificate: *revocation
+      register: still_revoked
+
+    - name: See whether the revoked certificate would be replaced
+      zollo.digicert.trust_lifecycle_certificate: *certificate
+      check_mode: true
+      register: replaced
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - trust_lifecycle_profile_id in profiles.profiles | map(attribute='id')
+          - issued is changed
+          - issued.reason == 'missing'
+          - repeated is not changed
+          # The module warns when DigiCert does not find the certificate by its serial number.
+          - repeated.warnings is not defined
+          - repeated.serial_number == issued.serial_number
+          - revoked is changed
+          - still_revoked is not changed
+          - replaced.reason == 'revoked'

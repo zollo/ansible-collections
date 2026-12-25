@@ -1,0 +1,85 @@
+---
+- name: Test the task_template module
+  module_defaults:
+    group/zollo.artex.artex:
+      url: "{{ artex_url }}"
+      password: "{{ artex_password }}"
+  block:
+    - name: Create a template in check mode
+      zollo.artex.task_template:
+        name: ansible-test
+        description: Made by ansible-test
+        goal: Check a page
+        intercept_rules:
+          - kind: domain_suffix
+            pattern: Payments.Example.COM.
+      register: checked
+      check_mode: true
+
+    - name: Create a template
+      zollo.artex.task_template:
+        name: ansible-test
+        description: Made by ansible-test
+        goal: Check a page
+        intercept_rules:
+          - kind: domain_suffix
+            pattern: Payments.Example.COM.
+      register: created
+
+    - name: Create the template again
+      zollo.artex.task_template:
+        name: ansible-test
+        description: Made by ansible-test
+        goal: Check a page
+        intercept_rules:
+          - kind: domain_suffix
+            pattern: Payments.Example.COM.
+      register: repeated
+
+    - name: Change the template
+      zollo.artex.task_template:
+        name: ansible-test
+        goal: Check another page
+        intercept_rules: []
+      register: changed
+
+    - name: Change the template again
+      zollo.artex.task_template:
+        name: ansible-test
+        goal: Check another page
+        intercept_rules: []
+      register: unchanged
+
+    - name: Delete the template
+      zollo.artex.task_template:
+        name: ansible-test
+        state: absent
+      register: deleted
+
+    - name: Delete the template again
+      zollo.artex.task_template:
+        name: ansible-test
+        state: absent
+      register: missing
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - checked is changed
+          - created is changed
+          - created.template.goal == 'Check a page'
+          - created.template.intercept_rules | length == 1
+          - repeated is not changed
+          - changed is changed
+          - changed.template.goal == 'Check another page'
+          - changed.template.description == 'Made by ansible-test'
+          - changed.template.intercept_rules | length == 0
+          - unchanged is not changed
+          - deleted is changed
+          - missing is not changed
+
+  always:
+    - name: Remove what is left of a failed run
+      zollo.artex.task_template:
+        name: ansible-test
+        state: absent

@@ -1,0 +1,47 @@
+---
+# A throwaway ARTEX server for the integration tests.
+#
+# It cannot test anything: it has no LLM, and the server and its database sit on a network without
+# internet access. Only the forwarder can be reached, and only from this computer.
+name: zollo-artex-test
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: artex
+      POSTGRES_PASSWORD: artex
+    networks: [isolated]
+    healthcheck:
+      test: [CMD, pg_isready, --username, artex]
+      interval: 2s
+      retries: 30
+
+  artex:
+    image: ghcr.io/linminer/artex-panel:${ARTEX_IMAGE_TAG:-v0.13.13.6}
+    command: [-addr, ":7878", -proxy, ":8788"]
+    environment:
+      ARTEX_PG_HOST: postgres
+      ARTEX_PG_PORT: "5432"
+      ARTEX_PG_USER: artex
+      ARTEX_PG_PASSWORD: artex
+      ARTEX_PG_DBNAME: artex
+      ARTEX_PG_SSLMODE: disable
+      ARTEX_JWT_KEY_DIR: /app/keys
+      ARTEX_SANDBOX: "off"
+    security_opt: ["no-new-privileges:true"]
+    networks: [isolated]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  forwarder:
+    image: alpine/socat:1.8.0.3
+    command: ["tcp-listen:7878,fork,reuseaddr", "tcp-connect:artex:7878"]
+    networks: [isolated, default]
+    ports: ["127.0.0.1:${ARTEX_TEST_PORT:-17878}:7878"]
+    depends_on: [artex]
+
+networks:
+  isolated:
+    internal: true
