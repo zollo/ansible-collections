@@ -211,7 +211,7 @@ def run(capsys):
     """Run a module's main() and return its result."""
 
     def run_module(module, check=False, **options):
-        arguments = {"api_key": "key", **options, "_ansible_check_mode": check}
+        arguments = {"api_key": "not-a-real-credential", **options, "_ansible_check_mode": check}
         with patch_module_args(arguments), pytest.raises(SystemExit):
             module.main()
         return json.loads(capsys.readouterr().out)
