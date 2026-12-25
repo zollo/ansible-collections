@@ -31,6 +31,7 @@ class FakeCertCentral:
             ("GET", r"/order/certificate/(\d+)", self.get_order),
             ("GET", r"/order/alternate/(.+)", self.get_alternative),
             ("POST", r"/order/certificate/([a-z]\w+)", self.create_order),
+            ("POST", r"/order/certificate/(\d+)/reissue", self.reissue_order),
             ("PUT", r"/order/certificate/(\d+)/status", self.cancel_order),
             ("PUT", r"/order/certificate/(\d+)/revoke", self.revoke_order),
             ("GET", r"/domain", self.list_domains),
@@ -76,6 +77,7 @@ class FakeCertCentral:
             "certificate": {
                 "common_name": common_name,
                 "dns_names": [common_name, *fields.get("dns_names", [])],
+                "days_remaining": fields.get("days_remaining", 199),
             },
         }
         self.orders.append(order)
@@ -115,6 +117,14 @@ class FakeCertCentral:
             alternative_order_id=self.body.get("alternative_order_id"),
         )
         return {"id": order["id"], "dcv_random_value": "token"}
+
+    def reissue_order(self, order_id):
+        order = self.find(self.orders, order_id)
+        if self.body.get("skip_approval"):
+            order["certificate"]["days_remaining"] = 199
+        else:
+            order["requests"].append({"type": "reissue", "status": "pending"})
+        return {"id": order["id"]}
 
     def cancel_order(self, order_id):
         assert self.body["note"]
@@ -180,7 +190,7 @@ class FakeCertCentral:
         domain["validations"] = [*domain["validations"], *new]
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def certcentral(monkeypatch):
     server = FakeCertCentral()
 
@@ -197,11 +207,11 @@ def certcentral(monkeypatch):
 
 
 @pytest.fixture
-def run(certcentral, capsys):
+def run(capsys):
     """Run a module's main() and return its result."""
 
     def run_module(module, check=False, **options):
-        arguments = {"api_key": "key", **options, "_ansible_check_mode": check}
+        arguments = {"api_key": "not-a-real-credential", **options, "_ansible_check_mode": check}
         with patch_module_args(arguments), pytest.raises(SystemExit):
             module.main()
         return json.loads(capsys.readouterr().out)

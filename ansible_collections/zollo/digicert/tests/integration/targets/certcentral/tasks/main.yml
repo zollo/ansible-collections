@@ -1,0 +1,57 @@
+---
+- name: Test the CertCentral modules
+  when: certcentral_api_key | default('') | length > 0
+  module_defaults:
+    group/zollo.digicert.certcentral:
+      api_key: "{{ certcentral_api_key }}"
+      region: "{{ certcentral_region }}"
+  block:
+    - name: Get the organizations
+      zollo.digicert.certcentral_organization_info:
+        status: active
+      register: organizations
+
+    - name: Get the domains
+      zollo.digicert.certcentral_domain_info:
+      register: domains
+
+    - name: Get one domain
+      zollo.digicert.certcentral_domain_info:
+        name: "{{ domains.domains[0].name }}"
+      register: domain
+      when: domains.domains | length > 0
+
+    - name: Get the issued orders
+      zollo.digicert.certcentral_order_info:
+        status: issued
+      register: orders
+
+    - name: Get one order
+      zollo.digicert.certcentral_order_info:
+        order_id: "{{ orders.orders[0].id }}"
+      register: one_order
+      when: orders.orders | length > 0
+
+    - name: Get an order that does not exist
+      zollo.digicert.certcentral_order_info:
+        order_id: 1
+      register: missing
+
+    - name: Look for an alternative order ID that does not exist
+      zollo.digicert.certcentral_order:
+        product_name_id: ssl_basic
+        common_name: ansible-test.example.com
+        alternative_order_id: ansible-test-does-not-exist
+        csr: only used to place an order, which check mode does not do
+        validity_years: 1
+      check_mode: true
+      register: new_order
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - organizations.organizations | rejectattr('is_active') | length == 0
+          - domain is skipped or domain.domains[0].validations is defined
+          - one_order is skipped or one_order.orders[0].certificate.common_name is defined
+          - missing.orders == []
+          - new_order.action == 'order'

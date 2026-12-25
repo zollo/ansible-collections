@@ -7,14 +7,21 @@ It uses the [digicert-python](https://github.com/zollo/digicert-python) SDK.
 
 | Module | Purpose |
 | --- | --- |
-| `zollo.digicert.certcentral_order` | Order, cancel and revoke TLS certificates |
+| `zollo.digicert.certcentral_order` | Order, reissue, renew, cancel and revoke TLS certificates |
 | `zollo.digicert.certcentral_order_info` | Get orders |
 | `zollo.digicert.certcentral_certificate` | Download a certificate to a file |
 | `zollo.digicert.certcentral_domain` | Add, validate, deactivate and delete domains |
 | `zollo.digicert.certcentral_domain_info` | Get domains |
+| `zollo.digicert.certcentral_organization_info` | Get organizations |
+| `zollo.digicert.private_ca_certificate` | Keep a certificate file from Private CA valid, or revoke a certificate |
+| `zollo.digicert.private_ca_authority_info` | Get CAs |
+| `zollo.digicert.private_ca_template_info` | Get certificate templates |
+| `zollo.digicert.trust_lifecycle_certificate` | Keep a certificate file from Trust Lifecycle Manager valid, or revoke a certificate |
+| `zollo.digicert.trust_lifecycle_certificate_info` | Search the certificate inventory |
+| `zollo.digicert.trust_lifecycle_profile_info` | Get certificate profiles |
 
 Run `ansible-doc zollo.digicert.certcentral_order` for the options and examples of a module. The
-collection has no roles yet, and no modules for Private CA and Trust Lifecycle Manager.
+collection has no roles yet.
 
 Placing an order can cost money. Run a playbook with `--check` first to see what it would order.
 
@@ -52,7 +59,8 @@ when the variable of the product is not set.
 
 Keep keys in Ansible Vault or another secret store.
 
-Set the connection once for a whole play with the `certcentral` action group:
+Set the connection once for a whole play with the `certcentral`, `private_ca` and `trust_lifecycle`
+action groups:
 
 ```yaml
 - name: Get a certificate
@@ -69,6 +77,7 @@ Set the connection once for a whole play with the `certcentral` action group:
         csr: "{{ lookup('ansible.builtin.file', 'www.example.com.csr') }}"
         organization_id: 123456
         validity_years: 1
+        renew_days: 30
       register: result
 
     - name: Download it once DigiCert has issued it

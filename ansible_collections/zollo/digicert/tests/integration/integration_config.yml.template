@@ -1,0 +1,20 @@
+---
+# Copy this file to integration_config.yml, which Git ignores, and fill in what you want to test.
+# A product without a key is skipped. Use test accounts.
+
+# CertCentral. The tests only read, and place an order in check mode, which orders nothing.
+certcentral_api_key: ""
+certcentral_region: us
+
+# Private CA. The tests issue one certificate that is valid for two days, and revoke it.
+private_ca_api_key: ""
+private_ca_base_url: https://demo.one.digicert.com/certificate-authority/api/v1
+private_ca_issuer_id: ""
+private_ca_template_id: ""
+
+# Trust Lifecycle Manager. The tests issue one certificate, which uses a seat, and revoke it.
+# Choose a profile for a private CA, because a public certificate can cost money.
+trust_lifecycle_api_key: ""
+trust_lifecycle_base_url: https://demo.one.digicert.com/mpki/api
+trust_lifecycle_profile_id: ""
+trust_lifecycle_seat_id: ansible-test.example.com
