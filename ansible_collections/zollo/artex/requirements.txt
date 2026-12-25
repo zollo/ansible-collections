@@ -1,0 +1,3 @@
+# ansible-builder installs this file into execution environments.
+# Install the SDK from its GitHub release only: "artex-client" on PyPI is an unrelated project.
+artex-client @ https://github.com/zollo/artex-python/releases/download/v0.4.0/artex_client-0.4.0-py3-none-any.whl

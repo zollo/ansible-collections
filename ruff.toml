@@ -1,0 +1,9 @@
+line-length = 100
+target-version = "py312"
+
+[lint]
+select = ["B", "E", "F", "I", "SIM", "UP", "W"]
+ignore = [
+  "SIM117", # nested "with" keeps pytest.raises apart from the client under test
+  "UP009",  # sanity tests expect the coding header
+]

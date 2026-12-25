@@ -1,0 +1,4 @@
+---
+# The SDK needs Python 3.12, so ansible-test skips older target Pythons.
+modules:
+  python_requires: ">=3.12"
