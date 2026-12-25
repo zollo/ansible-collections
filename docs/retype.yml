@@ -1,0 +1,18 @@
+---
+input: pages
+output: build
+url: https://zollo.github.io/ansible-collections/
+# GitHub Pages takes the address from the repository, not from a CNAME file.
+cname: false
+branding:
+  title: zollo collections
+  label: Ansible
+links:
+  - text: GitHub
+    link: https://github.com/zollo/ansible-collections
+    icon: mark-github
+footer:
+  copyright: "Joe Zollo. GPL-3.0-or-later."
+# Ansible examples contain "{{ }}", which Retype would evaluate.
+templating:
+  enabled: false

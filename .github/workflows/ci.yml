@@ -102,10 +102,38 @@ jobs:
           name: zollo-${{ matrix.collection }}
           path: dist/*.tar.gz
 
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r docs/requirements.txt
+      - run: npm install --global retypeapp@4.6.0
+      - run: docs/build.sh
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/build
+
+  publish-docs:
+    if: github.event_name == 'push'
+    needs: docs
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
   # The one check to require in branch protection.
   all-green:
     if: always()
-    needs: [discover, lint, test, integration, build]
+    needs: [discover, lint, test, integration, build, docs]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')

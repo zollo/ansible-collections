@@ -13,3 +13,9 @@ __pycache__/
 # Address and credentials of a test server, and the inventory that ansible-test writes
 /ansible_collections/*/*/tests/integration/inventory
 /ansible_collections/*/*/tests/integration/integration_config.yml
+
+# docs/build.sh
+/docs/build/
+/docs/build.log
+/docs/pages/
+/docs/retype.manifest
