@@ -1,0 +1,50 @@
+---
+- name: Test the task_category module
+  module_defaults:
+    group/zollo.artex.artex:
+      url: "{{ artex_url }}"
+      password: "{{ artex_password }}"
+  block:
+    - name: Create a category in check mode
+      zollo.artex.task_category:
+        name: ansible-test
+      register: checked
+      check_mode: true
+
+    - name: Create a category
+      zollo.artex.task_category:
+        name: ansible-test
+      register: created
+
+    - name: Create the category again
+      zollo.artex.task_category:
+        name: ansible-test
+      register: repeated
+
+    - name: Delete the category
+      zollo.artex.task_category:
+        name: ansible-test
+        state: absent
+      register: deleted
+
+    - name: Delete the category again
+      zollo.artex.task_category:
+        name: ansible-test
+        state: absent
+      register: missing
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - checked is changed
+          - created is changed
+          - created.category.name == 'ansible-test'
+          - repeated is not changed
+          - deleted is changed
+          - missing is not changed
+
+  always:
+    - name: Remove what is left of a failed run
+      zollo.artex.task_category:
+        name: ansible-test
+        state: absent

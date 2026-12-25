@@ -16,6 +16,14 @@ ARTEX runs offensive tooling. Only point it at systems you are authorized to tes
 | `zollo.artex.task_info` | Get tasks and their status |
 | `zollo.artex.finding` | Review or delete a finding |
 | `zollo.artex.finding_info` | Get findings |
+| `zollo.artex.asset_intercept_rule` | Keep every task away from an asset |
+| `zollo.artex.intercept_rule` | Allow, deny or ask before an agent runs a command |
+| `zollo.artex.llm_profile` | Manage the LLM endpoints that agents use |
+| `zollo.artex.mcp_server` | Manage the MCP servers that agents use |
+| `zollo.artex.notify_channel` | Manage where ARTEX sends findings |
+| `zollo.artex.task_category` | Manage task categories |
+| `zollo.artex.task_template` | Manage task templates |
+| `zollo.artex.settings` | Read and change the settings of the server |
 
 Run `ansible-doc zollo.artex.task` for the options and examples of a module. The collection has no
 roles yet.
@@ -80,6 +88,9 @@ Set the connection once for a whole play with the `artex` action group:
           request that reaches an authenticated page without valid credentials.
         company_ids: ["{{ acme.company.id }}"]
 ```
+
+ARTEX never returns a stored secret, such as an API key. The modules send one when ARTEX has none
+yet, and otherwise only with `update_secrets: true`.
 
 ## Release notes
 

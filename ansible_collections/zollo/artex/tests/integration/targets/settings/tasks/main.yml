@@ -1,0 +1,53 @@
+---
+- name: Test the settings module
+  module_defaults:
+    group/zollo.artex.artex:
+      url: "{{ artex_url }}"
+      password: "{{ artex_password }}"
+  block:
+    - name: Read the settings
+      zollo.artex.settings:
+      register: original
+
+    - name: Change a setting
+      zollo.artex.settings:
+        settings:
+          workers: "{{ original.settings.workers + 1 }}"
+      register: changed
+
+    - name: Change it again
+      zollo.artex.settings:
+        settings:
+          workers: "{{ original.settings.workers + 1 }}"
+      register: unchanged
+
+    - name: Name a setting that does not exist
+      zollo.artex.settings:
+        settings:
+          ansible_test: 1
+      register: unknown
+      ignore_errors: true
+
+    - name: Remove a secret that is not set
+      zollo.artex.settings:
+        secrets:
+          tavily_search_api_key: ""
+      register: secret
+      when: not original.settings.tavily_key_set
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - original is not changed
+          - changed is changed
+          - changed.settings.workers == original.settings.workers + 1
+          - unchanged is not changed
+          - unknown is failed
+          - "'no such setting: ansible_test' in unknown.msg"
+          - secret is not changed
+
+  always:
+    - name: Put the setting back
+      zollo.artex.settings:
+        settings:
+          workers: "{{ original.settings.workers }}"

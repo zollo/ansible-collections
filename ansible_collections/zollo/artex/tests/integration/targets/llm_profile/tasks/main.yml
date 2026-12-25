@@ -1,0 +1,82 @@
+---
+- name: Test the llm_profile module
+  module_defaults:
+    group/zollo.artex.artex:
+      url: "{{ artex_url }}"
+      password: "{{ artex_password }}"
+  block:
+    - name: Create a profile in check mode
+      zollo.artex.llm_profile:
+        name: ansible-test
+        format: openai
+        base_url: https://192.0.2.10/v1
+        model: first
+        api_key: not-a-key
+      register: checked
+      check_mode: true
+
+    - name: Create a profile
+      zollo.artex.llm_profile:
+        name: ansible-test
+        format: openai
+        base_url: https://192.0.2.10/v1
+        model: first
+        api_key: not-a-key
+      register: created
+
+    - name: Create the profile again
+      zollo.artex.llm_profile:
+        name: ansible-test
+        format: openai
+        base_url: https://192.0.2.10/v1
+        model: first
+        api_key: not-a-key
+      register: repeated
+
+    - name: Change the profile
+      zollo.artex.llm_profile:
+        name: ansible-test
+        model: second
+        priority: 5
+      register: changed
+
+    - name: Change the profile again
+      zollo.artex.llm_profile:
+        name: ansible-test
+        model: second
+        priority: 5
+      register: unchanged
+
+    - name: Delete the profile
+      zollo.artex.llm_profile:
+        name: ansible-test
+        state: absent
+      register: deleted
+
+    - name: Delete the profile again
+      zollo.artex.llm_profile:
+        name: ansible-test
+        state: absent
+      register: missing
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - checked is changed
+          - created is changed
+          - created.profile.model == 'first'
+          - "'not-a-key' not in created | string"
+          - repeated is not changed
+          - changed is changed
+          - changed.profile.model == 'second'
+          - changed.profile.base_url == 'https://192.0.2.10/v1'
+          - changed.profile.api_key_hint is truthy
+          - unchanged is not changed
+          - deleted is changed
+          - missing is not changed
+
+  always:
+    - name: Remove what is left of a failed run
+      zollo.artex.llm_profile:
+        name: ansible-test
+        state: absent

@@ -3,9 +3,17 @@
 requires_ansible: ">=2.20.0"
 action_groups:
   artex:
+    - asset_intercept_rule
     - company
     - company_info
     - finding
     - finding_info
+    - intercept_rule
+    - llm_profile
+    - mcp_server
+    - notify_channel
+    - settings
     - task
+    - task_category
     - task_info
+    - task_template
