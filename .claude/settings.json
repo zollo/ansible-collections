@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "claude-ansible-skills": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/leogallego/ai-skills-ansible.git"
+      }
+    }
+  }
+}
