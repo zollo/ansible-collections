@@ -1,0 +1,36 @@
+---
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: detect-private-key
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.38.0
+    hooks:
+      - id: yamllint
+        args: [--strict]
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.8
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  # One run per collection, because ansible-lint expects galaxy.yml in its project directory.
+  - repo: local
+    hooks:
+      - id: ansible-lint
+        name: ansible-lint
+        language: python
+        additional_dependencies: [ansible-lint==26.11.1]
+        entry: >-
+          bash -c 'for dir in ansible_collections/*/*/;
+          do (cd "$dir" && ansible-lint --config-file "$OLDPWD/.ansible-lint") || exit 1; done'
+        pass_filenames: false
+        files: ^(ansible_collections/|\.ansible-lint)

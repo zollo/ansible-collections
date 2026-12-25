@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+.ansible/
+.pytest_cache/
+.ruff_cache/
+
+# ansible-test and collection builds
+/ansible_collections/*/*/tests/output/
+/ansible_collections/*/*/changelogs/.plugin-cache.yaml
+*.tar.gz

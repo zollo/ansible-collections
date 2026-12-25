@@ -1,0 +1,6 @@
+---
+profile: production
+offline: true
+# ansible-lint 26.11.1 does not list these yet. They are current ansible-core releases.
+supported_ansible_also:
+  - "2.20"

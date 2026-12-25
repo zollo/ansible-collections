@@ -1,0 +1,24 @@
+---
+# See https://docs.ansible.com/ansible/latest/dev_guide/collections_galaxy_meta.html
+namespace: zollo
+name: artex
+version: 1.0.0
+readme: README.md
+authors:
+  - Joe Zollo (github.com/zollo)
+description: Manage ARTEX penetration testing servers through the artex-client Python SDK
+license_file: LICENSE
+tags: [security, pentest, artex]
+dependencies: {}
+repository: https://github.com/zollo/ansible-collections
+documentation: https://github.com/zollo/ansible-collections/tree/main/ansible_collections/zollo/artex
+homepage: https://github.com/zollo/ansible-collections
+issues: https://github.com/zollo/ansible-collections/issues
+build_ignore:
+  - .ansible
+  - .pytest_cache
+  - .ruff_cache
+  - CLAUDE.md
+  - changelogs/.plugin-cache.yaml
+  - tests/output
+  - "*.tar.gz"

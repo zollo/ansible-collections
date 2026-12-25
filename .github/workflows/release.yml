@@ -1,0 +1,33 @@
+---
+# Publishes one collection to Ansible Galaxy when a tag such as artex-v1.0.0 is pushed.
+# Setup: own the "zollo" namespace on https://galaxy.ansible.com and save its API key as the
+# ANSIBLE_GALAXY_API_KEY secret of the "release" environment of this repository.
+name: Release
+
+on:
+  push:
+    tags: ["*-v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install ansible-core
+      - name: Build the tagged collection
+        run: |
+          collection="${GITHUB_REF_NAME%-v*}"
+          version="${GITHUB_REF_NAME##*-v}"
+          grep -qx "version: ${version}" "ansible_collections/zollo/${collection}/galaxy.yml"
+          ansible-galaxy collection build "ansible_collections/zollo/${collection}" --output-path dist
+      - name: Publish to Ansible Galaxy
+        env:
+          GALAXY_API_KEY: ${{ secrets.ANSIBLE_GALAXY_API_KEY }}
+        run: ansible-galaxy collection publish dist/*.tar.gz --token "$GALAXY_API_KEY"
