@@ -1,3 +1,10 @@
 ---
 # ansible-core 2.20 is the first release whose controller needs Python 3.12, as the SDK does.
 requires_ansible: ">=2.20.0"
+action_groups:
+  certcentral:
+    - certcentral_certificate
+    - certcentral_domain
+    - certcentral_domain_info
+    - certcentral_order
+    - certcentral_order_info
