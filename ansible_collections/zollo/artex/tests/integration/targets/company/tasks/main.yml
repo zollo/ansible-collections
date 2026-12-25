@@ -1,0 +1,87 @@
+---
+- name: Test the company module
+  module_defaults:
+    group/zollo.artex.artex:
+      url: "{{ artex_url }}"
+      password: "{{ artex_password }}"
+  block:
+    - name: Create a company in check mode
+      zollo.artex.company:
+        name: ansible-test
+        scope:
+          - value: https://Ansible-Test.example/
+          - kind: cidr
+            value: 192.0.2.7/24
+      register: checked
+      check_mode: true
+
+    - name: Create a company
+      zollo.artex.company:
+        name: ansible-test
+        scope:
+          - value: https://Ansible-Test.example/
+          - kind: cidr
+            value: 192.0.2.7/24
+      register: created
+
+    - name: Create the company again
+      zollo.artex.company:
+        name: ansible-test
+        scope:
+          - value: https://Ansible-Test.example/
+          - kind: cidr
+            value: 192.0.2.7/24
+      register: repeated
+
+    - name: Change the company
+      zollo.artex.company:
+        name: ansible-test
+        scope:
+          - value: 192.0.2.1
+        purge_scope: true
+      register: changed
+
+    - name: Change the company again
+      zollo.artex.company:
+        name: ansible-test
+        scope:
+          - value: 192.0.2.1
+        purge_scope: true
+      register: unchanged
+
+    - name: Get the company
+      zollo.artex.company_info:
+        name: ANSIBLE-TEST
+      register: info
+
+    - name: Delete the company
+      zollo.artex.company:
+        name: ansible-test
+        state: absent
+      register: deleted
+
+    - name: Delete the company again
+      zollo.artex.company:
+        name: ansible-test
+        state: absent
+      register: missing
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - checked is changed
+          - created is changed
+          - created.company.scope | length == 2
+          - repeated is not changed
+          - changed is changed
+          - changed.company.scope | map(attribute='net') == ['192.0.2.1/32']
+          - unchanged is not changed
+          - deleted is changed
+          - missing is not changed
+          - info.companies | map(attribute='id') == [created.company.id]
+
+  always:
+    - name: Remove what is left of a failed run
+      zollo.artex.company:
+        name: ansible-test
+        state: absent

@@ -1,0 +1,6 @@
+---
+# Copy this file to integration_config.yml, which Git ignores, to test against your own server.
+# Use one without real work on it. The tests create, change and delete what they name "ansible-test",
+# start one task that names no target, and change the "workers" setting and put it back.
+artex_url: https://artex.example.com
+artex_password: change-me

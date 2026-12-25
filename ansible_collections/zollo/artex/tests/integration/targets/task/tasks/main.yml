@@ -1,0 +1,97 @@
+---
+- name: Test the task module
+  module_defaults:
+    group/zollo.artex.artex:
+      url: "{{ artex_url }}"
+      password: "{{ artex_password }}"
+  block:
+    - name: Create a company
+      zollo.artex.company:
+        name: ansible-test-task
+      register: company
+
+    - name: Create a task
+      zollo.artex.task: &task
+        name: ansible-test
+        goal: >-
+          [targetless] Throwaway task that ansible-test uses to test an Ansible module. There is
+          nothing to do.
+        company_ids: ["{{ company.company.id }}"]
+        pinned: true
+        time_limit: 600
+      register: created
+
+    - name: Create the task again
+      zollo.artex.task: *task
+      register: repeated
+
+    - name: Pause the task
+      zollo.artex.task:
+        name: ansible-test
+        state: paused
+      register: paused
+
+    - name: Pause the task again
+      zollo.artex.task:
+        name: ansible-test
+        state: paused
+      register: still_paused
+
+    - name: Resume and rename the task
+      zollo.artex.task:
+        task_id: "{{ created.task.id }}"
+        name: ansible-test-renamed
+        state: running
+      register: resumed
+
+    - name: Get the tasks of the company
+      zollo.artex.task_info:
+        company_id: "{{ company.company.id }}"
+      register: info
+
+    - name: Get the findings of the task
+      zollo.artex.finding_info:
+        task_id: "{{ created.task.id }}"
+      register: findings
+
+    - name: Delete the task
+      zollo.artex.task:
+        task_id: "{{ created.task.id }}"
+        state: absent
+        delete_data: [files, traffic]
+      register: deleted
+
+    - name: Delete the task again
+      zollo.artex.task:
+        task_id: "{{ created.task.id }}"
+        state: absent
+      register: missing
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - created is changed
+          - created.task.pinned
+          - created.task.target_gate
+          - repeated is not changed
+          - paused is changed
+          - paused.task.status == 'paused'
+          - still_paused is not changed
+          - resumed is changed
+          - not resumed.task.paused
+          - info.tasks | map(attribute='name') == ['ansible-test-renamed']
+          - findings.findings == []
+          - deleted is changed
+          - missing is not changed
+
+  always:
+    - name: Remove the tasks that are left
+      zollo.artex.task:
+        name: "{{ item }}"
+        state: absent
+      loop: [ansible-test, ansible-test-renamed]
+
+    - name: Remove the company
+      zollo.artex.company:
+        name: ansible-test-task
+        state: absent

@@ -20,5 +20,6 @@ build_ignore:
   - .ruff_cache
   - CLAUDE.md
   - changelogs/.plugin-cache.yaml
+  - tests/integration/integration_config.yml
   - tests/output
   - "*.tar.gz"

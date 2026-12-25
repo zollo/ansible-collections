@@ -12,7 +12,7 @@ import json
 
 import pytest
 from ansible.module_utils.testing import patch_module_args
-from artex_client import ArtexClient, BadRequestError, ConflictError, NotFoundError
+from artex_client import SPECS, ArtexClient, BadRequestError, ConflictError, NotFoundError
 
 
 class FakeArtex:
@@ -22,11 +22,57 @@ class FakeArtex:
         self.companies = []
         self.tasks = []
         self.findings = []
+        self.settings = {"workers": 3, "tavily_key_set": False, "global_proxy_set": True}
+        # Configuration, by the path that ARTEX serves it on. See SPECS of the SDK.
+        self.entries = {
+            "/task-categories": [],
+            "/task-templates": [],
+            "/asset-intercept/rules": [],
+            "/intercept/rules": [],
+            "/llm/profiles": [],
+            "/mcp": [],
+            "/notify/channels": [],
+        }
         self.writes = []
+
+    def serve_entry(self, entries, method, entry_id, body):
+        """Keep configuration the way ARTEX does, which hides secrets when it returns them."""
+        if method == "GET":
+            keys = {spec.path: spec.list_key for spec in SPECS.values()}
+            path = next(path for path, stored in self.entries.items() if stored is entries)
+            return {keys[path]: [dict(entry) for entry in entries]}
+        if method == "DELETE":
+            entries.remove(self.find(entries, entry_id, "entry"))
+            return {}
+        body = dict(body)
+        if body.pop("api_key", None):
+            body["api_key_hint"] = "...key"
+        if "env" in body:
+            body["env"] = dict.fromkeys(body["env"], "__masked__")
+        if "webhook" in body.get("config", {}):
+            body["config"] = {**body["config"], "webhook": "__masked__"}
+        entry_id = entry_id or body.get("id")
+        if entry_id:
+            entry = self.find(entries, str(entry_id), "entry")
+        else:
+            entry = {"id": len(entries) + 1, "is_default": False, "config": {}, "filter": {}}
+            entries.append(entry)
+        entry.update(body)
+        return {"id": entry["id"]}
 
     def request(self, method, path, *, params=None, json=None, **kwargs):
         if method != "GET":
             self.writes.append((method, path, json))
+        if path == "/settings":
+            self.settings.update(json or {})
+            return dict(self.settings)
+        if path == "/llm/profiles/active":
+            for profile in self.entries["/llm/profiles"]:
+                profile["is_default"] = profile["id"] == json["id"]
+            return {}
+        for base, entries in self.entries.items():
+            if path == base or path.startswith(f"{base}/"):
+                return self.serve_entry(entries, method, path.removeprefix(base).strip("/"), json)
         params = {key: value for key, value in (params or {}).items() if value is not None}
         kind, *rest = path.removeprefix("/exploration").strip("/").split("/")
         return getattr(self, f"{method.lower()}_{kind}")(rest, params, json or {})

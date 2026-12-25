@@ -9,3 +9,7 @@ __pycache__/
 /ansible_collections/*/*/tests/output/
 /ansible_collections/*/*/changelogs/.plugin-cache.yaml
 *.tar.gz
+
+# Address and credentials of a test server, and the inventory that ansible-test writes
+/ansible_collections/*/*/tests/integration/inventory
+/ansible_collections/*/*/tests/integration/integration_config.yml

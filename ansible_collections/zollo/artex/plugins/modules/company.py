@@ -130,7 +130,7 @@ from ansible_collections.zollo.artex.plugins.module_utils.auth import (
     artex_client,
     auth_argument_spec,
 )
-from ansible_collections.zollo.artex.plugins.module_utils.company import company_key
+from ansible_collections.zollo.artex.plugins.module_utils.entry import name_key
 
 if t.TYPE_CHECKING:
     from artex_client import ArtexClient
@@ -139,7 +139,7 @@ if t.TYPE_CHECKING:
 def find_company(client: ArtexClient, name: str) -> dict[str, t.Any] | None:
     """Return the company with this name, or None."""
     for company in client.companies.list():
-        if company_key(company["name"]) == company_key(name):
+        if name_key(company["name"]) == name_key(name):
             return company
     return None
 

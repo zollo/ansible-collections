@@ -73,7 +73,7 @@ from ansible_collections.zollo.artex.plugins.module_utils.auth import (
     artex_client,
     auth_argument_spec,
 )
-from ansible_collections.zollo.artex.plugins.module_utils.company import company_key
+from ansible_collections.zollo.artex.plugins.module_utils.entry import name_key
 
 
 def main() -> None:
@@ -87,7 +87,7 @@ def main() -> None:
     with artex_client(module) as client:
         companies = client.companies.list()
     if name is not None:
-        companies = [c for c in companies if company_key(c["name"]) == company_key(name)]
+        companies = [c for c in companies if name_key(c["name"]) == name_key(name)]
     module.exit_json(changed=False, companies=companies)
 
 

@@ -1,0 +1,90 @@
+---
+- name: Test the notify_channel module
+  module_defaults:
+    group/zollo.artex.artex:
+      url: "{{ artex_url }}"
+      password: "{{ artex_password }}"
+  block:
+    - name: Create a channel in check mode
+      zollo.artex.notify_channel:
+        name: ansible-test
+        kind: webhook
+        enabled: false
+        secrets:
+          url: https://192.0.2.10/not-a-webhook
+        filter:
+          min_severity: high
+      register: checked
+      check_mode: true
+
+    - name: Create a channel
+      zollo.artex.notify_channel:
+        name: ansible-test
+        kind: webhook
+        enabled: false
+        secrets:
+          url: https://192.0.2.10/not-a-webhook
+        filter:
+          min_severity: high
+      register: created
+
+    - name: Create the channel again
+      zollo.artex.notify_channel:
+        name: ansible-test
+        kind: webhook
+        enabled: false
+        secrets:
+          url: https://192.0.2.10/not-a-webhook
+        filter:
+          min_severity: high
+      register: repeated
+
+    - name: Change the channel
+      zollo.artex.notify_channel:
+        name: ansible-test
+        mode: digest
+        filter:
+          on_status_change: true
+      register: changed
+
+    - name: Change the channel again
+      zollo.artex.notify_channel:
+        name: ansible-test
+        mode: digest
+        filter:
+          on_status_change: true
+      register: unchanged
+
+    - name: Delete the channel
+      zollo.artex.notify_channel:
+        name: ansible-test
+        state: absent
+      register: deleted
+
+    - name: Delete the channel again
+      zollo.artex.notify_channel:
+        name: ansible-test
+        state: absent
+      register: missing
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - checked is changed
+          - created is changed
+          - created.channel.filter.min_severity == 'high'
+          - "'not-a-webhook' not in created | string"
+          - repeated is not changed
+          - changed is changed
+          - changed.channel.mode == 'digest'
+          - changed.channel.filter.min_severity == 'high'
+          - changed.channel.filter.on_status_change
+          - unchanged is not changed
+          - deleted is changed
+          - missing is not changed
+
+  always:
+    - name: Remove what is left of a failed run
+      zollo.artex.notify_channel:
+        name: ansible-test
+        state: absent
