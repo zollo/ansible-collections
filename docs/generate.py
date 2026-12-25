@@ -139,10 +139,8 @@ def main():
             raise SystemExit(f"{directory.name}: teach docs/generate.py to document roles first")
         galaxy = yaml.safe_load((directory / "galaxy.yml").read_text())
         name = f"{galaxy['namespace']}.{galaxy['name']}"
-        write(
-            f"{directory.name}/index",
-            f"---\nlabel: {name}\nexpanded: true\n---\n\n{readme(directory)}",
-        )
+        front = f"---\nlabel: {name}\nexpanded: true\n---\n\n"
+        write(f"{directory.name}/index", front + readme(directory))
 
     # antsibull-docs reads the documentation with the same command.
     command = ["ansible-doc", "--metadata-dump", *(f"zollo.{path.name}" for path in collections)]
