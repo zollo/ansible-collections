@@ -5,7 +5,18 @@ It uses the [digicert-python](https://github.com/zollo/digicert-python) SDK.
 
 ## Included content
 
-The collection has the shared authentication code. It has no modules or roles yet.
+| Module | Purpose |
+| --- | --- |
+| `zollo.digicert.certcentral_order` | Order, cancel and revoke TLS certificates |
+| `zollo.digicert.certcentral_order_info` | Get orders |
+| `zollo.digicert.certcentral_certificate` | Download a certificate to a file |
+| `zollo.digicert.certcentral_domain` | Add, validate, deactivate and delete domains |
+| `zollo.digicert.certcentral_domain_info` | Get domains |
+
+Run `ansible-doc zollo.digicert.certcentral_order` for the options and examples of a module. The
+collection has no roles yet, and no modules for Private CA and Trust Lifecycle Manager.
+
+Placing an order can cost money. Run a playbook with `--check` first to see what it would order.
 
 ## Requirements
 
@@ -40,6 +51,33 @@ when the variable of the product is not set.
   `clientauth` host in `base_url`.
 
 Keep keys in Ansible Vault or another secret store.
+
+Set the connection once for a whole play with the `certcentral` action group:
+
+```yaml
+- name: Get a certificate
+  hosts: localhost
+  gather_facts: false
+  module_defaults:
+    group/zollo.digicert.certcentral:
+      api_key: "{{ certcentral_api_key }}"
+  tasks:
+    - name: Order it, unless there is an active order
+      zollo.digicert.certcentral_order:
+        product_name_id: ssl_basic
+        common_name: www.example.com
+        csr: "{{ lookup('ansible.builtin.file', 'www.example.com.csr') }}"
+        organization_id: 123456
+        validity_years: 1
+      register: result
+
+    - name: Download it once DigiCert has issued it
+      zollo.digicert.certcentral_certificate:
+        order_id: "{{ result.order.id }}"
+        dest: "{{ playbook_dir }}/www.example.com.pem"
+        mode: "0644"
+      when: result.order.status == 'issued'
+```
 
 ## Release notes
 
