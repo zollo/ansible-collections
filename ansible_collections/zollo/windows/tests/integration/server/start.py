@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 INVENTORY = HERE.parent / "inventory.winrm"
 PORT = os.environ.get("WINDOWS_TEST_PORT", "15985")
 TIMEOUT = 60 * 60
+SETTLE_TIME = 3 * 60
 
 
 def compose(*arguments: str, password: str = "") -> None:
@@ -26,18 +27,30 @@ def compose(*arguments: str, password: str = "") -> None:
     subprocess.run(["docker", "compose", *arguments], cwd=HERE, check=True, env=environment)
 
 
-def wait_until_ready() -> None:
-    """Return once WinRM answers, which it does with an error because the request has no login."""
+def answers() -> bool:
+    """Return whether WinRM answers, which it does with an error because the request has no login."""
     request = urllib.request.Request(f"http://127.0.0.1:{PORT}/wsman", data=b"", method="POST")
+    try:
+        urllib.request.urlopen(request, timeout=10)
+    except urllib.error.HTTPError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def wait_until_ready() -> None:
+    """Return once WinRM has answered for a while, because Windows restarts it during the first start."""
     deadline = time.monotonic() + TIMEOUT
+    ready_since = None
     while time.monotonic() < deadline:
-        try:
-            urllib.request.urlopen(request, timeout=10)
+        if not answers():
+            ready_since = None
+        elif ready_since is None:
+            ready_since = time.monotonic()
+        elif time.monotonic() - ready_since > SETTLE_TIME:
             return
-        except urllib.error.HTTPError:
-            return
-        except OSError:
-            time.sleep(10)
+        time.sleep(5)
     raise SystemExit("WinRM does not answer. Look at the screen: http://127.0.0.1:8006")
 
 
