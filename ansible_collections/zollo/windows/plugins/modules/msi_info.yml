@@ -1,0 +1,53 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: msi_info
+  short_description: Get the properties of an MSI package
+  version_added: 1.0.0
+  description:
+    - Read the C(Property) table of an MSI package, which has its product code, its version and the defaults of its
+      public properties. The package does not have to be installed.
+  options:
+    path:
+      description:
+        - The path of the package on the Windows host.
+      type: path
+      required: true
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: ansible.windows.win_package
+
+EXAMPLES: |
+  - name: Read a package
+    zollo.windows.msi_info:
+      path: C:\Temp\example.msi
+    register: msi
+
+  - name: Install it, unless this product is installed already
+    ansible.windows.win_package:
+      path: C:\Temp\example.msi
+      product_id: "{{ msi.properties.ProductCode }}"
+
+RETURN:
+  properties:
+    description: The properties and their values, which are always strings.
+    type: dict
+    returned: always
+    sample:
+      Manufacturer: Example
+      ProductCode: '{00000000-0000-0000-0000-000000000000}'
+      ProductName: Example
+      ProductVersion: 1.2.3

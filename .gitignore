@@ -5,6 +5,10 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
+# Collections that others depend on, installed next to them for the integration tests
+/ansible_collections/*
+!/ansible_collections/zollo/
+
 # ansible-test and collection builds
 /ansible_collections/*/*/tests/output/
 /ansible_collections/*/*/changelogs/.plugin-cache.yaml
@@ -12,6 +16,7 @@ __pycache__/
 
 # Address and credentials of a test server, and the inventory that ansible-test writes
 /ansible_collections/*/*/tests/integration/inventory
+/ansible_collections/*/*/tests/integration/inventory.winrm
 /ansible_collections/*/*/tests/integration/integration_config.yml
 
 # docs/build.sh

@@ -1,0 +1,219 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: dhcp_scope
+  short_description: Manage IPv4 scopes of a Windows DHCP server
+  version_added: 1.0.0
+  description:
+    - Create, change and remove the IPv4 scopes of a Windows DHCP server, with their exclusions and common options.
+    - Options that you leave out keep their value.
+  requirements:
+    - The C(DhcpServer) PowerShell module, which is part of the DHCP server role and its management tools
+  options:
+    scope_id:
+      description:
+        - The network address of the scope, which identifies it.
+      type: str
+      required: true
+    name:
+      description:
+        - The name of the scope.
+        - Required to create a scope.
+      type: str
+    description:
+      description:
+        - The description of the scope.
+      type: str
+    subnet_mask:
+      description:
+        - The subnet mask, such as V(255.255.255.0).
+        - Required to create a scope. Windows cannot change it later, so the module fails when it differs.
+      type: str
+    start_range:
+      description:
+        - The first address of the pool.
+        - Required to create a scope.
+      type: str
+    end_range:
+      description:
+        - The last address of the pool.
+        - Required to create a scope.
+      type: str
+    active:
+      description:
+        - Whether the scope hands out addresses.
+        - A new scope is active unless this is V(false).
+      type: bool
+    lease_duration:
+      description:
+        - How long a lease lasts, in seconds.
+        - Windows uses 8 days for a new scope.
+      type: int
+    delay:
+      description:
+        - How long the server waits before it answers a client, in milliseconds.
+        - Set it on the secondary server of a split scope.
+      type: int
+    exclusions:
+      description:
+        - The ranges in the pool that the server does not hand out.
+        - This is the complete list. The module removes the ranges that are not in it.
+      type: list
+      elements: dict
+      suboptions:
+        start:
+          description:
+            - The first address of the range.
+          type: str
+          required: true
+        end:
+          description:
+            - The last address of the range.
+          type: str
+          required: true
+    router:
+      description:
+        - The default gateways for the clients, which is DHCP option 3.
+        - An empty list removes the option from the scope.
+      type: list
+      elements: str
+    dns_servers:
+      description:
+        - The DNS servers for the clients, which is DHCP option 6. The module does not check that they answer.
+        - An empty list removes the option from the scope, so that the setting of the server applies.
+      type: list
+      elements: str
+    dns_domain:
+      description:
+        - The DNS domain for the clients, which is DHCP option 15.
+        - An empty string removes the option from the scope, so that the setting of the server applies.
+      type: str
+    state:
+      description:
+        - V(present) creates or changes the scope.
+        - V(absent) removes the scope with all its leases and reservations.
+      type: str
+      choices: [absent, present]
+      default: present
+    computer_name:
+      description:
+        - The DHCP server to connect to. The default is the host where the module runs.
+        - The account needs rights on that server, and a connection that can pass on its credentials.
+      type: str
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: full
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.windows.dhcp_scope_info
+    - module: ansible.windows.win_dhcp_lease
+
+EXAMPLES: |
+  - name: Create a scope
+    zollo.windows.dhcp_scope:
+      scope_id: 192.0.2.0
+      name: Office
+      subnet_mask: 255.255.255.0
+      start_range: 192.0.2.50
+      end_range: 192.0.2.200
+      exclusions:
+        - start: 192.0.2.60
+          end: 192.0.2.69
+      router: [192.0.2.1]
+      dns_servers: [192.0.2.10, 192.0.2.11]
+      dns_domain: example.com
+
+  - name: Stop handing out addresses
+    zollo.windows.dhcp_scope:
+      scope_id: 192.0.2.0
+      active: false
+
+  - name: Remove the scope
+    zollo.windows.dhcp_scope:
+      scope_id: 192.0.2.0
+      state: absent
+
+RETURN:
+  scope:
+    description: The scope. In check mode, the settings that it would have.
+    type: dict
+    returned: when O(state=present)
+    contains:
+      scope_id:
+        description: The network address of the scope.
+        type: str
+        returned: always
+        sample: 192.0.2.0
+      name:
+        description: The name of the scope.
+        type: str
+        returned: always
+        sample: Office
+      description:
+        description: The description of the scope.
+        type: str
+        returned: always
+        sample: First floor
+      active:
+        description: Whether the scope hands out addresses.
+        type: bool
+        returned: always
+        sample: true
+      subnet_mask:
+        description: The subnet mask.
+        type: str
+        returned: always
+        sample: 255.255.255.0
+      start_range:
+        description: The first address of the pool.
+        type: str
+        returned: always
+        sample: 192.0.2.50
+      end_range:
+        description: The last address of the pool.
+        type: str
+        returned: always
+        sample: 192.0.2.200
+      lease_duration:
+        description: How long a lease lasts, in seconds.
+        type: int
+        returned: always
+        sample: 691200
+      delay:
+        description: How long the server waits before it answers a client, in milliseconds.
+        type: int
+        returned: always
+        sample: 0
+      exclusions:
+        description: The ranges in the pool that the server does not hand out.
+        type: list
+        elements: dict
+        returned: always
+        sample: [{start: 192.0.2.60, end: 192.0.2.69}]
+      router:
+        description: The default gateways, which is DHCP option 3. Empty when the scope does not set it.
+        type: list
+        elements: str
+        returned: always
+        sample: [192.0.2.1]
+      dns_servers:
+        description: The DNS servers, which is DHCP option 6. Empty when the scope does not set it.
+        type: list
+        elements: str
+        returned: always
+        sample: [192.0.2.10, 192.0.2.11]
+      dns_domain:
+        description: The DNS domain, which is DHCP option 15. Empty when the scope does not set it.
+        type: str
+        returned: always
+        sample: example.com

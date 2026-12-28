@@ -1,0 +1,122 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: dhcp_scope_info
+  short_description: Get the IPv4 scopes of a Windows DHCP server
+  version_added: 1.0.0
+  description:
+    - Get the IPv4 scopes of a Windows DHCP server, with their exclusions and common options.
+  requirements:
+    - The C(DhcpServer) PowerShell module, which is part of the DHCP server role and its management tools
+  options:
+    scope_id:
+      description:
+        - Only return the scope with this network address.
+      type: str
+    computer_name:
+      description:
+        - The DHCP server to connect to. The default is the host where the module runs.
+        - The account needs rights on that server, and a connection that can pass on its credentials.
+      type: str
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.windows.dhcp_scope
+    - module: zollo.windows.dhcp_lease_info
+
+EXAMPLES: |
+  - name: Get every scope
+    zollo.windows.dhcp_scope_info:
+    register: result
+
+  - name: Show the scopes that hand out addresses
+    ansible.builtin.debug:
+      msg: "{{ result.scopes | selectattr('active') | map(attribute='name') }}"
+
+RETURN:
+  scopes:
+    description: The scopes. Empty when none matches.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      scope_id:
+        description: The network address of the scope.
+        type: str
+        returned: always
+        sample: 192.0.2.0
+      name:
+        description: The name of the scope.
+        type: str
+        returned: always
+        sample: Office
+      description:
+        description: The description of the scope.
+        type: str
+        returned: always
+        sample: First floor
+      active:
+        description: Whether the scope hands out addresses.
+        type: bool
+        returned: always
+        sample: true
+      subnet_mask:
+        description: The subnet mask.
+        type: str
+        returned: always
+        sample: 255.255.255.0
+      start_range:
+        description: The first address of the pool.
+        type: str
+        returned: always
+        sample: 192.0.2.50
+      end_range:
+        description: The last address of the pool.
+        type: str
+        returned: always
+        sample: 192.0.2.200
+      lease_duration:
+        description: How long a lease lasts, in seconds.
+        type: int
+        returned: always
+        sample: 691200
+      delay:
+        description: How long the server waits before it answers a client, in milliseconds.
+        type: int
+        returned: always
+        sample: 0
+      exclusions:
+        description: The ranges in the pool that the server does not hand out.
+        type: list
+        elements: dict
+        returned: always
+        sample: [{start: 192.0.2.60, end: 192.0.2.69}]
+      router:
+        description: The default gateways, which is DHCP option 3. Empty when the scope does not set it.
+        type: list
+        elements: str
+        returned: always
+        sample: [192.0.2.1]
+      dns_servers:
+        description: The DNS servers, which is DHCP option 6. Empty when the scope does not set it.
+        type: list
+        elements: str
+        returned: always
+        sample: [192.0.2.10, 192.0.2.11]
+      dns_domain:
+        description: The DNS domain, which is DHCP option 15. Empty when the scope does not set it.
+        type: str
+        returned: always
+        sample: example.com

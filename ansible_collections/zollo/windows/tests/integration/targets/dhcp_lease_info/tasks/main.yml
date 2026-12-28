@@ -1,0 +1,83 @@
+---
+- name: Test the module with one lease and one reservation
+  block:
+    - name: Create two scopes
+      zollo.windows.dhcp_scope:
+        scope_id: "{{ item }}.0"
+        name: "{{ item }}"
+        subnet_mask: 255.255.255.0
+        start_range: "{{ item }}.50"
+        end_range: "{{ item }}.200"
+      loop: [192.0.2, 198.51.100]
+
+    - name: Create a reservation
+      ansible.windows.win_dhcp_lease:
+        type: reservation
+        scope_id: 192.0.2.0
+        ip: 192.0.2.100
+        mac: 00-00-5E-00-53-01
+        reservation_name: printer
+        description: Printer
+
+    - name: Create a lease
+      ansible.windows.win_dhcp_lease:
+        type: lease
+        scope_id: 198.51.100.0
+        ip: 198.51.100.101
+        mac: 00-00-5E-00-53-02
+        duration: 1
+
+    - name: Get every lease
+      zollo.windows.dhcp_lease_info:
+      register: every
+
+    - name: Get the reservations
+      zollo.windows.dhcp_lease_info:
+        type: reservation
+      register: reservations
+
+    - name: Get the leases of one scope
+      zollo.windows.dhcp_lease_info:
+        type: lease
+        scope_id: 198.51.100.0
+      register: leases
+
+    - name: Find a client by a MAC address in another notation
+      zollo.windows.dhcp_lease_info:
+        mac: 00:00:5e:00:53:01
+      register: by_mac
+
+    - name: Find a client by its address
+      zollo.windows.dhcp_lease_info:
+        ip: 198.51.100.101
+      register: by_ip
+
+    - name: Look for an address without a lease
+      zollo.windows.dhcp_lease_info:
+        ip: 192.0.2.199
+      register: nothing
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - every is not changed
+          - every.leases | map(attribute='ip') | sort == ['192.0.2.100', '198.51.100.101']
+          - reservations.leases | map(attribute='ip') == ['192.0.2.100']
+          - reservations.leases[0].type == 'reservation'
+          - reservations.leases[0].mac == '00-00-5e-00-53-01'
+          - reservations.leases[0].hostname == 'printer'
+          - reservations.leases[0].description == 'Printer'
+          - reservations.leases[0].address_state == 'InactiveReservation'
+          - leases.leases | map(attribute='ip') == ['198.51.100.101']
+          - leases.leases[0].type == 'lease'
+          - leases.leases[0].scope_id == '198.51.100.0'
+          - leases.leases[0].expires is match('\d{4}-\d\d-\d\dT.*Z$')
+          - by_mac.leases == reservations.leases
+          - by_ip.leases == leases.leases
+          - nothing.leases == []
+  always:
+    - name: Remove the scopes
+      zollo.windows.dhcp_scope:
+        scope_id: "{{ item }}"
+        state: absent
+      loop: [192.0.2.0, 198.51.100.0]

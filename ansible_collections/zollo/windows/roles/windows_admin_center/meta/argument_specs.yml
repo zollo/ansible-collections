@@ -1,0 +1,46 @@
+---
+argument_specs:
+  main:
+    short_description: Install, configure and remove Windows Admin Center
+    description:
+      - Install Windows Admin Center as a gateway in administration mode, or remove it.
+      - The role can let the gateway pass on the credentials of its users to other computers in the domain.
+    author:
+      - Joe Zollo (@zollo)
+    version_added: 1.0.0
+    options:
+      windows_admin_center_state:
+        description: Whether to install or to remove Windows Admin Center.
+        type: str
+        choices: [present, absent]
+        default: present
+      windows_admin_center_installer:
+        description:
+          - The URL of the installer, or its path on the Windows host. The default is the latest release.
+          - The role only uses it when Windows Admin Center is not installed.
+        type: str
+        default: https://aka.ms/WACDownload
+      windows_admin_center_port:
+        description: The HTTPS port of the website. The installer opens it in the Windows firewall.
+        type: int
+        default: 8443
+      windows_admin_center_certificate_thumbprint:
+        description:
+          - The thumbprint of the certificate for the website. It must be in the personal store of the computer.
+          - Without it, the installer creates a self-signed certificate that expires after 60 days.
+        type: str
+      windows_admin_center_delegation_targets:
+        description:
+          - The names of computers in Active Directory that trust the gateway for constrained delegation.
+          - With O(windows_admin_center_state=absent), the role removes that trust.
+        type: list
+        elements: str
+        default: []
+      windows_admin_center_gateway_name:
+        description: The name of the gateway in Active Directory. The default is the short name in the inventory.
+        type: str
+      windows_admin_center_delegation_host:
+        description:
+          - The inventory name of the host that changes Active Directory, such as a domain controller.
+          - Required with O(windows_admin_center_delegation_targets).
+        type: str

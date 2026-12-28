@@ -1,0 +1,61 @@
+---
+- name: Test the module with a primary zone and a forwarder
+  block:
+    - name: Create a primary zone
+      ansible.windows.win_dns_zone:
+        name: primary.example.com
+        type: primary
+        replication: none
+        dynamic_update: none
+
+    - name: Create a forwarder
+      ansible.windows.win_dns_zone:
+        name: forwarder.example.com
+        type: forwarder
+        replication: none
+        dns_servers: [192.0.2.10, 192.0.2.11]
+        forwarder_timeout: 7
+
+    - name: Get every zone
+      zollo.windows.dns_zone_info:
+      register: every
+
+    - name: Get one zone by a name with a trailing dot
+      zollo.windows.dns_zone_info:
+        name: Primary.example.com.
+      register: primary
+
+    - name: Get the forwarders
+      zollo.windows.dns_zone_info:
+        type: forwarder
+      register: forwarders
+
+    - name: Look for a zone that does not exist
+      zollo.windows.dns_zone_info:
+        name: missing.example.com
+      register: nothing
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - every is not changed
+          - every.zones | selectattr('auto_created') | length > 0
+          - every.zones | rejectattr('auto_created') | map(attribute='name') | list
+            is superset(['primary.example.com', 'forwarder.example.com'])
+          - primary.zones | length == 1
+          - primary.zones[0].type == 'primary'
+          - primary.zones[0].replication == 'none'
+          - primary.zones[0].dynamic_update == 'none'
+          - primary.zones[0].zone_file == 'primary.example.com.dns'
+          - primary.zones[0].dns_servers == []
+          - not primary.zones[0].reverse_lookup
+          - forwarders.zones | map(attribute='name') == ['forwarder.example.com']
+          - forwarders.zones[0].dns_servers == ['192.0.2.10', '192.0.2.11']
+          - forwarders.zones[0].forwarder_timeout == 7
+          - nothing.zones == []
+  always:
+    - name: Remove the zones
+      ansible.windows.win_dns_zone:
+        name: "{{ item }}"
+        state: absent
+      loop: [primary.example.com, forwarder.example.com]

@@ -1,0 +1,115 @@
+---
+# This turns the server into a domain controller, and nothing turns it back.
+- name: Create a domain
+  microsoft.ad.domain:
+    dns_domain_name: ansible.test
+    safe_mode_password: "{{ ansible_password }}"
+    reboot: true
+
+- name: Get the domain controllers, once Active Directory has started
+  zollo.windows.domain_controller_info:
+  register: every
+  until: every is success
+  retries: 60
+  delay: 5
+
+- name: Get one by its short name
+  zollo.windows.domain_controller_info:
+    name: "{{ every.domain_controllers[0].name }}"
+    site: Default-First-Site-Name
+    domain_server: ansible.test
+  register: one
+
+- name: Get one with an explicit account
+  zollo.windows.domain_controller_info:
+    name: "{{ every.domain_controllers[0].hostname }}"
+    domain_username: "ANSIBLE\\{{ ansible_user }}"
+    domain_password: "{{ ansible_password }}"
+  register: account
+
+- name: Look in a site that does not exist
+  zollo.windows.domain_controller_info:
+    site: missing
+  register: nothing
+
+- name: Check the results
+  ansible.builtin.assert:
+    that:
+      - every is not changed
+      - every.domain_controllers | length == 1
+      - every.domain_controllers[0].domain == 'ansible.test'
+      - every.domain_controllers[0].global_catalog
+      - not every.domain_controllers[0].read_only
+      - "'PDCEmulator' in every.domain_controllers[0].operation_master_roles"
+      - one.domain_controllers == every.domain_controllers
+      - account.domain_controllers == every.domain_controllers
+      - nothing.domain_controllers == []
+
+# Here because it needs a domain. The admin_center target tests the rest of the role.
+- name: Test the delegation of the windows_admin_center role
+  vars:
+    windows_admin_center_gateway_name: gateway01
+    windows_admin_center_delegation_targets: [target01, target02]
+    windows_admin_center_delegation_host: "{{ inventory_hostname }}"
+  block:
+    - name: Create the computers
+      microsoft.ad.computer:
+        name: "{{ item }}"
+      loop: [gateway01, other01, target01, target02]
+
+    - name: Let one computer trust another gateway
+      microsoft.ad.computer:
+        identity: target01$
+        delegates:
+          set: [other01$]
+
+    - name: Allow delegation
+      ansible.builtin.include_role:
+        name: zollo.windows.windows_admin_center
+        tasks_from: delegation.yml
+
+    - name: Read which accounts the computers trust
+      ansible.windows.win_powershell: &trust
+        script: |
+          $Ansible.Changed = $false
+          $Ansible.Result = @{}
+          foreach ($name in 'target01', 'target02') {
+              $computer = Get-ADComputer $name -Properties PrincipalsAllowedToDelegateToAccount, uSNChanged
+              $trusted = $computer.PrincipalsAllowedToDelegateToAccount | Sort-Object
+              ($trusted | ForEach-Object { ($_ -split ',')[0] }) -join ' '
+              $Ansible.Result += @{ $name = $computer.uSNChanged }
+          }
+      register: allowed
+
+    - name: Allow delegation again
+      ansible.builtin.include_role:
+        name: zollo.windows.windows_admin_center
+        tasks_from: delegation.yml
+
+    - name: Read which accounts the computers trust after the second run
+      ansible.windows.win_powershell: *trust
+      register: allowed_again
+
+    - name: Remove the delegation
+      ansible.builtin.include_role:
+        name: zollo.windows.windows_admin_center
+        tasks_from: delegation.yml
+      vars:
+        windows_admin_center_state: absent
+
+    - name: Read which accounts the computers trust now
+      ansible.windows.win_powershell: *trust
+      register: removed
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - allowed.output == ['CN=gateway01 CN=other01', 'CN=gateway01']
+          - allowed_again.result == allowed.result
+          - removed.output == ['CN=other01', '']
+  always:
+    - name: Remove the computers
+      microsoft.ad.computer:
+        identity: "{{ item }}$"
+        state: absent
+      loop: [gateway01, other01, target01, target02]

@@ -1,0 +1,141 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: domain_controller_info
+  short_description: Get the domain controllers of an Active Directory domain
+  version_added: 1.0.0
+  description:
+    - Get the domain controllers of an Active Directory domain, with their site and their roles.
+  requirements:
+    - The C(ActiveDirectory) PowerShell module, which is part of the Active Directory management tools
+  options:
+    name:
+      description:
+        - Only return the domain controller with this name, either short or fully qualified.
+      type: str
+    site:
+      description:
+        - Only return the domain controllers in this Active Directory site.
+      type: str
+    domain_server:
+      description:
+        - The domain or domain controller to ask. The default is the domain of the host where the module runs.
+      type: str
+    domain_username:
+      description:
+        - The account to use. The default is the account that Ansible connects with.
+      type: str
+    domain_password:
+      description:
+        - The password of O(domain_username).
+      type: str
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: microsoft.ad.domain_controller
+    - module: microsoft.ad.object_info
+
+EXAMPLES: |
+  - name: Get every domain controller
+    zollo.windows.domain_controller_info:
+    register: result
+
+  - name: Show the primary domain controller
+    ansible.builtin.debug:
+      msg: "{{ result.domain_controllers | selectattr('operation_master_roles', 'contains', 'PDCEmulator') }}"
+
+RETURN:
+  domain_controllers:
+    description: The domain controllers. Empty when none matches.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      name:
+        description: The short name.
+        type: str
+        returned: always
+        sample: DC01
+      hostname:
+        description: The fully qualified name.
+        type: str
+        returned: always
+        sample: DC01.example.com
+      domain:
+        description: The domain.
+        type: str
+        returned: always
+        sample: example.com
+      forest:
+        description: The forest.
+        type: str
+        returned: always
+        sample: example.com
+      site:
+        description: The Active Directory site.
+        type: str
+        returned: always
+        sample: Default-First-Site-Name
+      ipv4_address:
+        description: The IPv4 address.
+        type: str
+        returned: always
+        sample: 192.0.2.10
+      ipv6_address:
+        description: The IPv6 address. Null when it has none.
+        type: str
+        returned: always
+        sample: 2001:db8::10
+      operating_system:
+        description: The operating system.
+        type: str
+        returned: always
+        sample: Windows Server 2025 Standard
+      operating_system_version:
+        description: The version of the operating system.
+        type: str
+        returned: always
+        sample: 10.0 (26100)
+      distinguished_name:
+        description: The distinguished name of the computer object.
+        type: str
+        returned: always
+        sample: CN=DC01,OU=Domain Controllers,DC=example,DC=com
+      global_catalog:
+        description: Whether it is a global catalog server.
+        type: bool
+        returned: always
+        sample: true
+      read_only:
+        description: Whether it is a read-only domain controller.
+        type: bool
+        returned: always
+        sample: false
+      ldap_port:
+        description: The LDAP port.
+        type: int
+        returned: always
+        sample: 389
+      ssl_port:
+        description: The LDAPS port.
+        type: int
+        returned: always
+        sample: 636
+      operation_master_roles:
+        description: The operations master roles that it holds.
+        type: list
+        elements: str
+        returned: always
+        sample: [PDCEmulator, RIDMaster]

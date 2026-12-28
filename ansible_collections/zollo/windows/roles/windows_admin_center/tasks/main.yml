@@ -1,0 +1,7 @@
+---
+- name: Install or remove Windows Admin Center
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/{{ windows_admin_center_state }}.yml"
+
+- name: Manage constrained delegation
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/delegation.yml"
+  when: windows_admin_center_delegation_targets | length > 0

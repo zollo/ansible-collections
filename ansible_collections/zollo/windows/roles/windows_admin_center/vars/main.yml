@@ -1,0 +1,7 @@
+---
+__windows_admin_center_product_id: 9B27DF2F-5386-41DF-B52B-5DF81914B043_is1
+__windows_admin_center_arguments:
+  - /VERYSILENT
+  - /SUPPRESSMSGBOXES
+  - /NORESTART
+  - "/HTTPSPortNumber={{ windows_admin_center_port }}"

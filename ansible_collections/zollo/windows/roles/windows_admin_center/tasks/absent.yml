@@ -1,0 +1,13 @@
+---
+# See present.yml for the reason to use async.
+- name: absent | Remove Windows Admin Center
+  ansible.windows.win_package:
+    product_id: "{{ __windows_admin_center_product_id }}"
+    state: absent
+  async: 1800
+  poll: 10
+  register: __windows_admin_center_removal
+
+- name: absent | Restart to complete the removal
+  ansible.windows.win_reboot:
+  when: __windows_admin_center_removal.reboot_required | default(false)

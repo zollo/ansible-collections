@@ -1,0 +1,10 @@
+---
+# Changes the entry of the gateway only, and keeps the other accounts that a computer trusts.
+- name: delegation | Set which computers trust the gateway for delegation
+  microsoft.ad.computer:
+    identity: "{{ item }}$"
+    delegates: "{{ {__windows_admin_center_change: [windows_admin_center_gateway_name ~ '$']} }}"
+  loop: "{{ windows_admin_center_delegation_targets }}"
+  delegate_to: "{{ windows_admin_center_delegation_host }}"
+  vars:
+    __windows_admin_center_change: "{{ 'add' if windows_admin_center_state == 'present' else 'remove' }}"
