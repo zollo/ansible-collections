@@ -97,7 +97,7 @@ jobs:
       - name: Build and install the collection
         run: |
           ansible-galaxy collection build "ansible_collections/zollo/${{ matrix.collection }}" --output-path dist
-          ansible-galaxy collection install dist/*.tar.gz --collections-path installed
+          ansible-galaxy collection install dist/*.tar.gz --no-deps --collections-path installed
       - uses: actions/upload-artifact@v7
         with:
           name: zollo-${{ matrix.collection }}
