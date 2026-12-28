@@ -28,7 +28,7 @@ def compose(*arguments: str, password: str = "") -> None:
 
 
 def answers() -> bool:
-    """Return whether WinRM answers, which it does with an error because the request has no login."""
+    """Return whether WinRM answers. An error counts, because the request has no login."""
     request = urllib.request.Request(f"http://127.0.0.1:{PORT}/wsman", data=b"", method="POST")
     try:
         urllib.request.urlopen(request, timeout=10)
@@ -40,7 +40,7 @@ def answers() -> bool:
 
 
 def wait_until_ready() -> None:
-    """Return once WinRM has answered for a while, because Windows restarts it during the first start."""
+    """Return once WinRM has answered for a while. Windows restarts it during the first start."""
     deadline = time.monotonic() + TIMEOUT
     ready_since = None
     while time.monotonic() < deadline:
