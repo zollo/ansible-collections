@@ -1,0 +1,182 @@
+---
+# The name of this target makes it run before domain_controller_info, because Windows Admin Center does not
+# support domain controllers.
+- name: Test the windows_admin_center role
+  block:
+    - name: Install Windows Admin Center in check mode
+      ansible.builtin.include_role:
+        name: zollo.windows.windows_admin_center
+        apply:
+          check_mode: true
+
+    - name: Look for the service
+      ansible.windows.win_service_info:
+        name: WindowsAdminCenter
+      register: checked
+
+    - name: Install Windows Admin Center
+      ansible.builtin.include_role:
+        name: zollo.windows.windows_admin_center
+
+    # Windows Admin Center sends its login page with this status.
+    - name: Open the login page
+      ansible.windows.win_uri:
+        url: https://localhost:8443
+        validate_certs: false
+        status_code: 403
+        return_content: true
+      register: login
+
+    - name: Create a certificate, and one that Windows does not trust
+      ansible.windows.win_powershell: &create
+        parameters:
+          Name: "{{ item.name }}"
+          Days: "{{ item.days }}"
+        script: |
+          param ([String]$Name, [Int]$Days)
+          $new = @{
+              DnsName = "$Name.example.com"
+              NotAfter = (Get-Date).AddDays($Days)
+              CertStoreLocation = 'Cert:\LocalMachine\My'
+          }
+          $certificate = New-SelfSignedCertificate @new
+          if ($Name -ne 'untrusted') {
+              $root = [Security.Cryptography.X509Certificates.X509Store]::new('Root', 'LocalMachine')
+              $root.Open('ReadWrite')
+              $root.Add($certificate)
+              $root.Close()
+          }
+          $certificate.Thumbprint
+      loop:
+        - {name: gateway, days: 100}
+        - {name: untrusted, days: 100}
+      register: certificates
+
+    - name: Use the certificate that Windows does not trust
+      block:
+        - name: Run the role
+          ansible.builtin.include_role:
+            name: zollo.windows.windows_admin_center
+          vars:
+            windows_admin_center_certificate_thumbprint: "{{ certificates.results[1].output[0] }}"
+      rescue:
+        - name: Note the failure
+          ansible.builtin.set_fact:
+            untrusted: "{{ ansible_failed_result.error[0].output }}"
+
+    - name: Change the port in check mode
+      ansible.builtin.include_role:
+        name: zollo.windows.windows_admin_center
+        apply:
+          check_mode: true
+      vars:
+        windows_admin_center_port: 9443
+
+    - name: Check that the port is still the same
+      ansible.windows.win_wait_for:
+        port: 8443
+        timeout: 60
+
+    - name: Change the port and the certificate
+      ansible.builtin.include_role:
+        name: zollo.windows.windows_admin_center
+      vars: &changed
+        windows_admin_center_port: 9443
+        windows_admin_center_certificate_thumbprint: "{{ certificates.results[0].output[0] }}"
+
+    - name: Wait for the website
+      ansible.windows.win_wait_for:
+        port: 9443
+        timeout: 60
+
+    - name: Read the certificate of the website
+      ansible.windows.win_powershell: &read
+        script: |
+          $Ansible.Changed = $false
+          $client = [Net.Sockets.TcpClient]::new('localhost', 9443)
+          $stream = [Net.Security.SslStream]::new($client.GetStream(), $false, { $true })
+          $stream.AuthenticateAsClient('localhost')
+          $stream.RemoteCertificate.GetCertHashString()
+          $stream.Dispose()
+          (Get-CimInstance -ClassName Win32_Service -Filter "Name='WindowsAdminCenter'").ProcessId
+      register: website
+
+    - name: Run the role again
+      ansible.builtin.include_role:
+        name: zollo.windows.windows_admin_center
+      vars: *changed
+
+    - name: Read the certificate of the website again
+      ansible.windows.win_powershell: *read
+      register: website_again
+
+    - name: Create a newer certificate with the same name
+      ansible.windows.win_powershell: *create
+      loop:
+        - {name: gateway, days: 200}
+      register: newer
+
+    - name: Use the older certificate
+      block:
+        - name: Run the role with the older certificate
+          ansible.builtin.include_role:
+            name: zollo.windows.windows_admin_center
+          vars: *changed
+      rescue:
+        - name: Note the failure with the older certificate
+          ansible.builtin.set_fact:
+            older: "{{ ansible_failed_result.error[0].output }}"
+
+    - name: Replace the certificate with the newer one
+      ansible.builtin.include_role:
+        name: zollo.windows.windows_admin_center
+      vars:
+        windows_admin_center_port: 9443
+        windows_admin_center_certificate_thumbprint: "{{ newer.results[0].output[0] }}"
+
+    - name: Wait for the website after the replacement
+      ansible.windows.win_wait_for:
+        port: 9443
+        timeout: 60
+
+    - name: Read the new certificate of the website
+      ansible.windows.win_powershell: *read
+      register: website_new
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - not checked.exists
+          - "'Windows Admin Center</title>' in login.content"
+          - "'trusted by Windows' in untrusted"
+          - website.output[0] == certificates.results[0].output[0]
+          - "'expires later' in older"
+          - website_again.output == website.output
+          - website_new.output[0] == newer.results[0].output[0]
+  always:
+    - name: Remove the certificates
+      ansible.windows.win_powershell:
+        script: |
+          Get-ChildItem Cert:\LocalMachine\My, Cert:\LocalMachine\Root |
+              Where-Object Subject -In 'CN=gateway.example.com', 'CN=untrusted.example.com' | Remove-Item
+
+    - name: Remove Windows Admin Center
+      ansible.builtin.include_role:
+        name: zollo.windows.windows_admin_center
+      vars:
+        windows_admin_center_state: absent
+
+    - name: Look for the service
+      ansible.windows.win_service_info:
+        name: WindowsAdminCenter
+      register: removed
+
+    - name: Check that it is gone
+      ansible.builtin.assert:
+        that: not removed.exists
+
+    - name: Remove Windows Admin Center again
+      ansible.builtin.include_role:
+        name: zollo.windows.windows_admin_center
+      vars:
+        windows_admin_center_state: absent

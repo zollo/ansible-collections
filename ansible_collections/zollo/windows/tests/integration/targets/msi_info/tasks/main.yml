@@ -1,0 +1,56 @@
+---
+- name: Test the module with a small package
+  vars:
+    package: C:\Windows\Temp\zollo windows test.msi
+  block:
+    - name: Create a package that only has properties
+      ansible.windows.win_powershell:
+        parameters:
+          Path: "{{ package }}"
+        script: |
+          param ([String]$Path)
+          $create = 3
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $call = {
+              param ($object, $name, $values)
+              $object.GetType().InvokeMember($name, 'InvokeMethod', $null, $object, $values)
+          }
+          $database = & $call $installer OpenDatabase @($Path, $create)
+          foreach ($query in @(
+              'CREATE TABLE `Property` (`Property` CHAR(72) NOT NULL, `Value` LONGCHAR NOT NULL PRIMARY KEY `Property`)'
+              "INSERT INTO ``Property`` (``Property``, ``Value``) VALUES ('ProductName', 'Example')"
+              "INSERT INTO ``Property`` (``Property``, ``Value``) VALUES ('ProductVersion', '1.2.3')"
+          )) {
+              $view = & $call $database OpenView @($query)
+              $null = & $call $view Execute $null
+          }
+          $null = & $call $database Commit $null
+
+    - name: Read the package
+      zollo.windows.msi_info:
+        path: "{{ package }}"
+      register: result
+
+    - name: Read a file that does not exist
+      zollo.windows.msi_info:
+        path: C:\missing.msi
+      register: missing
+      failed_when: "'There is no file at' not in missing.msg"
+
+    - name: Read a file that is not a package
+      zollo.windows.msi_info:
+        path: C:\Windows\win.ini
+      register: invalid
+      failed_when: "'Failed to read the MSI package' not in invalid.msg"
+
+    - name: Check the properties
+      ansible.builtin.assert:
+        that:
+          - result is not changed
+          - "result.properties == {'ProductName': 'Example', 'ProductVersion': '1.2.3'}"
+  always:
+    # This also fails when the module leaves the package open.
+    - name: Remove the package
+      ansible.windows.win_file:
+        path: "{{ package }}"
+        state: absent

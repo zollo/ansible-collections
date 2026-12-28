@@ -118,6 +118,8 @@ def readme(directory):
         target = (directory / match[1]).resolve()
         if target.parent == NAMESPACE:
             return f"]({target.name}/index.md)"
+        if target.parent.parent == directory / "roles":
+            return f"]({target.parent.name}_role.md)"
         if not target.exists():
             raise SystemExit(f"{directory / 'README.md'}: there is no {match[1]}")
         return f"]({SOURCE}/{target.relative_to(ROOT)})"
@@ -135,18 +137,19 @@ def main():
     write("index", "---\nlabel: Overview\nicon: home\n---\n\n" + readme(ROOT))
     collections = sorted(path.parent for path in NAMESPACE.glob("*/galaxy.yml"))
     for directory in collections:
-        if any(directory.glob("roles/*")):
-            raise SystemExit(f"{directory.name}: teach docs/generate.py to document roles first")
         galaxy = yaml.safe_load((directory / "galaxy.yml").read_text())
         name = f"{galaxy['namespace']}.{galaxy['name']}"
         front = f"---\nlabel: {name}\nexpanded: true\n---\n\n"
         write(f"{directory.name}/index", front + readme(directory))
+        for role in sorted(path.parent for path in directory.glob("roles/*/README.md")):
+            page = page_name(f"{name}.{role.name}", "role")
+            write(page, f"---\nlabel: {role.name} (role)\n---\n\n" + readme(role))
 
     # antsibull-docs reads the documentation with the same command.
     command = ["ansible-doc", "--metadata-dump", *(f"zollo.{path.name}" for path in collections)]
     dump = json.loads(subprocess.run(command, check=True, stdout=subprocess.PIPE).stdout)
     for plugin_type, plugins in dump["all"].items():
-        if plugin_type != "keyword":
+        if plugin_type not in ("keyword", "role"):
             for fqcn, data in plugins.items():
                 write(page_name(fqcn, plugin_type), plugin_page(fqcn, plugin_type, data))
 

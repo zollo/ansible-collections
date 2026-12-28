@@ -1,0 +1,118 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: dns_zone_info
+  short_description: Get the zones of a Windows DNS server
+  version_added: 1.0.0
+  description:
+    - Get the zones of a Windows DNS server and their settings.
+    - Use M(ansible.windows.win_dns_record_info) for the records in a zone.
+  requirements:
+    - The C(DnsServer) PowerShell module, which is part of the DNS server role and its management tools
+  options:
+    name:
+      description:
+        - Only return the zone with this name.
+      type: str
+    type:
+      description:
+        - Only return zones of this type.
+      type: str
+      choices: [primary, secondary, stub, forwarder]
+    computer_name:
+      description:
+        - The DNS server to connect to. The default is the host where the module runs.
+        - The account needs rights on that server, and a connection that can pass on its credentials.
+      type: str
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: ansible.windows.win_dns_zone
+    - module: ansible.windows.win_dns_record_info
+
+EXAMPLES: |
+  - name: Get the primary zones
+    zollo.windows.dns_zone_info:
+      type: primary
+    register: result
+
+  - name: Get the records of each zone that Windows did not create by itself
+    ansible.windows.win_dns_record_info:
+      zone: "{{ item }}"
+    loop: "{{ result.zones | rejectattr('auto_created') | map(attribute='name') }}"
+
+RETURN:
+  zones:
+    description: The zones. Empty when none matches.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      name:
+        description: The name of the zone.
+        type: str
+        returned: always
+        sample: example.com
+      type:
+        description: The type of the zone, such as V(primary), V(secondary), V(stub) or V(forwarder).
+        type: str
+        returned: always
+        sample: primary
+      replication:
+        description: The Active Directory replication scope, or V(none) for a zone outside Active Directory.
+        type: str
+        returned: always
+        sample: domain
+      dynamic_update:
+        description: Which dynamic updates the zone accepts. Null when they do not apply to the type of zone.
+        type: str
+        returned: always
+        sample: secure
+      reverse_lookup:
+        description: Whether this is a reverse lookup zone.
+        type: bool
+        returned: always
+        sample: false
+      auto_created:
+        description: Whether the DNS server created the zone by itself, such as the one for loopback addresses.
+        type: bool
+        returned: always
+        sample: false
+      paused:
+        description: Whether the zone is paused.
+        type: bool
+        returned: always
+        sample: false
+      shutdown:
+        description: Whether the zone is shut down.
+        type: bool
+        returned: always
+        sample: false
+      zone_file:
+        description: The file with the zone. Null for a zone in Active Directory.
+        type: str
+        returned: always
+        sample: example.com.dns
+      dns_servers:
+        description: The master servers of the zone. Empty for a primary zone.
+        type: list
+        elements: str
+        returned: always
+        sample: [192.0.2.10]
+      forwarder_timeout:
+        description: How long the server waits for a master server, in seconds. Null unless the zone is a forwarder.
+        type: int
+        returned: always
+        sample: 5

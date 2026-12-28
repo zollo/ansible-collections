@@ -30,7 +30,7 @@ repos:
         language: python
         additional_dependencies: [ansible-lint==26.11.1]
         entry: >-
-          bash -c 'for dir in ansible_collections/*/*/;
+          bash -c 'for dir in ansible_collections/zollo/*/;
           do (cd "$dir" && ansible-lint --config-file "$OLDPWD/.ansible-lint") || exit 1; done'
         pass_filenames: false
         files: ^(ansible_collections/|\.ansible-lint)

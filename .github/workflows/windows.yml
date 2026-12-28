@@ -1,0 +1,35 @@
+---
+# The integration tests of zollo.windows against a throwaway Windows Server in a virtual machine.
+# Apart from CI because installing Windows takes so long.
+name: Windows
+
+on:
+  pull_request:
+    paths: [ansible_collections/zollo/windows/**, .github/workflows/windows.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: ansible_collections/zollo/windows
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install ansible-core
+      - run: ansible-galaxy collection install --collections-path ../../.. ansible.windows microsoft.ad
+      - name: Start the server
+        run: python tests/integration/server/start.py
+      - name: Integration tests
+        run: ansible-test windows-integration --venv --python 3.13 --color

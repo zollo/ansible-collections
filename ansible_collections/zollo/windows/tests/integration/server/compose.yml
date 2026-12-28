@@ -1,0 +1,29 @@
+---
+# A throwaway Windows Server for the integration tests, in a virtual machine.
+#
+# It downloads the evaluation edition from Microsoft and installs it without questions. It needs KVM.
+# Only this computer can reach it. Watch its screen at http://127.0.0.1:8006.
+name: zollo-windows-test
+
+services:
+  windows:
+    image: dockurr/windows:${WINDOWS_IMAGE_TAG:-6.06}
+    environment:
+      VERSION: ${WINDOWS_VERSION:-2025}
+      USERNAME: ansible
+      PASSWORD: ${WINDOWS_PASSWORD-}
+      CPU_CORES: 4
+      RAM_SIZE: 8G
+      DISK_SIZE: 64G
+    devices: [/dev/kvm, /dev/net/tun]
+    cap_add: [NET_ADMIN]
+    ports:
+      - "127.0.0.1:${WINDOWS_TEST_PORT:-15985}:5985"
+      - "127.0.0.1:${WINDOWS_SCREEN_PORT:-8006}:8006"
+    volumes:
+      - ./oem:/oem:ro
+      - storage:/storage
+    stop_grace_period: 2m
+
+volumes:
+  storage:

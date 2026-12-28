@@ -54,6 +54,7 @@ jobs:
       - name: Sanity tests
         run: ansible-test sanity --docker default --color
       - name: Unit tests
+        if: hashFiles(format('ansible_collections/zollo/{0}/tests/unit/**', matrix.collection)) != ''
         run: ansible-test units --docker default --color
 
   # Against the throwaway server of the collection.

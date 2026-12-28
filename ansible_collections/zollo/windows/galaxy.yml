@@ -1,0 +1,27 @@
+---
+# See https://docs.ansible.com/ansible/latest/dev_guide/collections_galaxy_meta.html
+namespace: zollo
+name: windows
+version: 1.0.0
+readme: README.md
+authors:
+  - Joe Zollo (github.com/zollo)
+description: Manage Windows Server roles that ansible.windows and microsoft.ad do not cover, and Windows Admin Center
+license_file: LICENSE
+tags: [windows, dhcp, dns, active_directory, windows_admin_center]
+dependencies:
+  ansible.windows: ">=3.10.0"
+  microsoft.ad: ">=1.12.0"
+repository: https://github.com/zollo/ansible-collections
+documentation: https://github.com/zollo/ansible-collections/tree/main/ansible_collections/zollo/windows
+homepage: https://github.com/zollo/ansible-collections
+issues: https://github.com/zollo/ansible-collections/issues
+build_ignore:
+  - .ansible
+  - .pytest_cache
+  - .ruff_cache
+  - CLAUDE.md
+  - changelogs/.plugin-cache.yaml
+  - tests/integration/inventory.winrm
+  - tests/output
+  - "*.tar.gz"

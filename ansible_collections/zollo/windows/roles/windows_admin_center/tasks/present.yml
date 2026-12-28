@@ -1,0 +1,35 @@
+---
+# The installer and the uninstaller restart WinRM. That ends every process that WinRM started, so without
+# async they would stop halfway and leave WinRM stopped.
+- name: present | Install Windows Admin Center
+  ansible.windows.win_package:
+    path: "{{ windows_admin_center_installer }}"
+    arguments: "{{ __windows_admin_center_arguments | join(' ') }}"
+    product_id: "{{ __windows_admin_center_product_id }}"
+    verify_signature: true
+  async: 1800
+  poll: 10
+  register: __windows_admin_center_install
+
+- name: present | Restart to complete the installation
+  ansible.windows.win_reboot:
+  when: __windows_admin_center_install.reboot_required | default(false)
+
+# The tools of Windows Admin Center only do this for keys of the older CryptoAPI type.
+- name: present | Let the service read the private key of the certificate
+  ansible.windows.win_acl:
+    path: Cert:\LocalMachine\My\{{ windows_admin_center_certificate_thumbprint }}
+    user: S-1-5-20
+    rights: Read
+    type: allow
+  when: windows_admin_center_certificate_thumbprint is defined
+  register: __windows_admin_center_key
+
+- name: present | Set the port and the certificate
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/configure.ps1') }}"
+    parameters:
+      Port: "{{ windows_admin_center_port }}"
+      Thumbprint: "{{ windows_admin_center_certificate_thumbprint | default('') }}"
+      Reload: "{{ __windows_admin_center_key is changed }}"
+    error_action: stop

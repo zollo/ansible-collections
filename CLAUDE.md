@@ -1,12 +1,13 @@
 # ansible-collections
 
-This repository holds all of Joe Zollo's Ansible collections, in the `zollo` namespace. Each one
-wraps one of Joe's Python SDKs.
+This repository holds all of Joe Zollo's Ansible collections, in the `zollo` namespace. Most of them
+wrap one of Joe's Python SDKs.
 
 | Collection | SDK |
 | --- | --- |
 | `zollo.artex` | [artex-python](https://github.com/zollo/artex-python), imported as `artex_client` |
 | `zollo.digicert` | [digicert-python](https://github.com/zollo/digicert-python), imported as `digicert` |
+| `zollo.windows` | None. It has PowerShell modules and roles for Windows hosts |
 
 ## Always
 
@@ -31,6 +32,7 @@ ansible_collections/zollo/<collection>/   one collection, published on its own
   plugins/doc_fragments/auth.py           documentation of the connection options
   plugins/module_utils/auth.py            argument spec, client and error handling
   plugins/modules/                        the modules
+  roles/                                  the roles, each with a README.md
   changelogs/fragments/                   one fragment per change
   tests/unit/                             pytest tests, in the same tree as plugins/
 ```
@@ -40,6 +42,8 @@ settings, pre-commit hooks and workflows live once in the repository root and co
 collection. The collections share no code, because each is installed without the others.
 
 ## Modules
+
+`zollo.windows` has no SDK and no `auth.py`. Its own `CLAUDE.md` says what differs.
 
 - Name a module after one resource, in the singular: `zollo.artex.task`. When an SDK covers several
   products, start with the product: `zollo.digicert.certcentral_order`.
@@ -124,8 +128,9 @@ On WSL, `ansible-test --docker` crashes while it reads the mount table. Use
 `--venv --python 3.14` there, or whichever Python is installed. CI runs the Docker variant.
 
 [Retype](https://retype.com) builds the [documentation site](https://zollo.github.io/ansible-collections/)
-from the READMEs and the documentation inside the modules, so do not write pages by hand. CI builds
-it for every pull request, fails on any warning, and publishes `main`. To build it into `docs/build`:
+from the READMEs of the collections and roles, and from the documentation inside the modules, so do
+not write pages by hand. CI builds it for every pull request, fails on any warning, and publishes
+`main`. To build it into `docs/build`:
 
 ```bash
 pip install -r docs/requirements.txt
@@ -149,8 +154,9 @@ docs/build.sh
 1. Run the `ansible-new-collection` skill with the target `ansible_collections/zollo/<name>`.
 2. Delete what the repository root already provides (`.github/`, `.pre-commit-config.yaml`,
    `.gitignore`, tox and editor settings) and all sample content.
-3. Copy the pattern of an existing collection: `requirements.txt` with the pinned SDK, `auth.py`
-   twice, `tests/config.yml`, and the metadata in `galaxy.yml` and `meta/runtime.yml`.
+3. Copy the pattern of an existing collection: the metadata in `galaxy.yml` and `meta/runtime.yml`
+   and, when it wraps an SDK, `requirements.txt` with the pinned SDK, `auth.py` twice and
+   `tests/config.yml`.
 4. Write its `README.md` and `CLAUDE.md`, and add it to the tables here and in `README.md`.
 
 CI finds the new directory by itself.

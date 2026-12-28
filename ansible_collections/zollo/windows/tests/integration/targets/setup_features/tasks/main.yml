@@ -1,0 +1,10 @@
+---
+- name: Install the DHCP and DNS server roles
+  ansible.windows.win_feature:
+    name: [DHCP, DNS]
+    include_management_tools: true
+  register: setup_features_result
+
+- name: Restart to complete the installation
+  ansible.windows.win_reboot:
+  when: setup_features_result.reboot_required

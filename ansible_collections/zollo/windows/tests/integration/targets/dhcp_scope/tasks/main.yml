@@ -1,0 +1,162 @@
+---
+- name: Test the module with a scope that does not exist yet
+  vars:
+    scope: &scope
+      scope_id: 192.0.2.0
+      name: Office
+      description: First floor
+      subnet_mask: 255.255.255.0
+      start_range: 192.0.2.50
+      end_range: 192.0.2.200
+      lease_duration: 3600
+      exclusions:
+        - {start: 192.0.2.60, end: 192.0.2.69}
+        - {start: 192.0.2.80, end: 192.0.2.80}
+      router: [192.0.2.1]
+      dns_servers: [192.0.2.10, 192.0.2.11]
+      dns_domain: example.com
+  block:
+    - name: Remove what an earlier run left behind
+      zollo.windows.dhcp_scope:
+        scope_id: 192.0.2.0
+        state: absent
+
+    - name: Create a scope without its required settings
+      zollo.windows.dhcp_scope:
+        scope_id: 192.0.2.0
+        name: Office
+      register: incomplete
+      failed_when: "'subnet_mask, start_range, end_range' not in incomplete.msg"
+
+    - name: Use an address that is not valid
+      zollo.windows.dhcp_scope:
+        <<: *scope
+        router: [gateway]
+      register: invalid
+      failed_when: "'router must be an IPv4 address' not in invalid.msg"
+
+    - name: Create the scope in check mode
+      zollo.windows.dhcp_scope: *scope
+      check_mode: true
+      register: create_check
+
+    - name: Look for the scope
+      zollo.windows.dhcp_scope_info:
+        scope_id: 192.0.2.0
+      register: create_check_info
+
+    - name: Create the scope
+      zollo.windows.dhcp_scope: *scope
+      register: create
+
+    - name: Create the scope again
+      zollo.windows.dhcp_scope: *scope
+      register: create_again
+
+    - name: Get the scope
+      zollo.windows.dhcp_scope_info:
+        scope_id: 192.0.2.0
+      register: create_info
+
+    - name: Get every scope
+      zollo.windows.dhcp_scope_info:
+      register: every_info
+
+    - name: Check the new scope
+      ansible.builtin.assert:
+        that:
+          - create_check is changed
+          - create_check_info is not changed
+          - create_check_info.scopes == []
+          - create is changed
+          - create.scope == create_info.scopes[0]
+          - create_again is not changed
+          - every_info.scopes | selectattr('scope_id', 'equalto', '192.0.2.0') | length == 1
+          - create_info.scopes[0] == expected
+      vars:
+        expected: "{{ scope | combine({'active': true, 'delay': 0}) }}"
+
+    - name: Change some settings in check mode
+      zollo.windows.dhcp_scope: &change
+        scope_id: 192.0.2.0
+        description: ""
+        active: false
+        end_range: 192.0.2.210
+        start_range: 192.0.2.50
+        exclusions:
+          - {start: 192.0.2.80, end: 192.0.2.80}
+          - {start: 192.0.2.90, end: 192.0.2.95}
+        dns_servers: [192.0.2.11, 192.0.2.10]
+        dns_domain: ""
+        router: []
+      check_mode: true
+      diff: true
+      register: change_check
+
+    - name: Change the settings
+      zollo.windows.dhcp_scope: *change
+      register: change
+
+    - name: Change the settings again
+      zollo.windows.dhcp_scope: *change
+      register: change_again
+
+    - name: Check the changed scope
+      ansible.builtin.assert:
+        that:
+          - change_check is changed
+          - change_check.diff.before == create.scope
+          - change_check.diff.after == change.scope
+          - change is changed
+          - change_again is not changed
+          - change.scope == expected
+      vars:
+        expected: >-
+          {{ create.scope | combine({'description': '', 'active': false, 'end_range': '192.0.2.210', 'router': [],
+             'dns_servers': ['192.0.2.11', '192.0.2.10'], 'dns_domain': '',
+             'exclusions': [{'start': '192.0.2.80', 'end': '192.0.2.80'},
+                            {'start': '192.0.2.90', 'end': '192.0.2.95'}]}) }}
+
+    - name: Change the subnet mask
+      zollo.windows.dhcp_scope:
+        scope_id: 192.0.2.0
+        subnet_mask: 255.255.255.128
+      register: mask
+      failed_when: "'which Windows cannot change' not in mask.msg"
+
+    - name: Remove the scope in check mode
+      zollo.windows.dhcp_scope:
+        scope_id: 192.0.2.0
+        state: absent
+      check_mode: true
+      register: remove_check
+
+    - name: Remove the scope
+      zollo.windows.dhcp_scope:
+        scope_id: 192.0.2.0
+        state: absent
+      register: remove
+
+    - name: Remove the scope again
+      zollo.windows.dhcp_scope:
+        scope_id: 192.0.2.0
+        state: absent
+      register: remove_again
+
+    - name: Look for the removed scope
+      zollo.windows.dhcp_scope_info:
+        scope_id: 192.0.2.0
+      register: remove_info
+
+    - name: Check that it is gone
+      ansible.builtin.assert:
+        that:
+          - remove_check is changed
+          - remove is changed
+          - remove_again is not changed
+          - remove_info.scopes == []
+  always:
+    - name: Remove the scope
+      zollo.windows.dhcp_scope:
+        scope_id: 192.0.2.0
+        state: absent

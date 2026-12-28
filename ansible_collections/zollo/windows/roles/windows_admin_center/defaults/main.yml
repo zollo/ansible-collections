@@ -1,0 +1,15 @@
+---
+windows_admin_center_state: present
+windows_admin_center_installer: https://aka.ms/WACDownload
+windows_admin_center_port: 8443
+
+# The certificate for the website, from the personal store of the computer. Without one, the installer
+# creates a self-signed certificate that expires after 60 days.
+# windows_admin_center_certificate_thumbprint: 0123456789ABCDEF0123456789ABCDEF01234567
+
+# Computers in Active Directory that users can manage through Windows Admin Center without entering
+# their credentials again.
+windows_admin_center_delegation_targets: []
+windows_admin_center_gateway_name: "{{ inventory_hostname_short }}"
+# Required with targets: the inventory name of a host that has the ActiveDirectory module.
+# windows_admin_center_delegation_host: dc01.example.com

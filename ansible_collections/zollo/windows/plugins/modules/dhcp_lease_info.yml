@@ -1,0 +1,113 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: dhcp_lease_info
+  short_description: Get the IPv4 leases and reservations of a Windows DHCP server
+  version_added: 1.0.0
+  description:
+    - Get the IPv4 leases and reservations of a Windows DHCP server.
+    - The result has the leases that match every option you set.
+  requirements:
+    - The C(DhcpServer) PowerShell module, which is part of the DHCP server role and its management tools
+  options:
+    scope_id:
+      description:
+        - Only return the leases in the scope with this network address.
+      type: str
+    ip:
+      description:
+        - Only return the lease of this address.
+      type: str
+    mac:
+      description:
+        - Only return the leases of the client with this MAC address or client ID.
+        - Separators do not matter, so V(00:00:5E:00:53:01) and V(00-00-5e-00-53-01) are the same.
+      type: str
+    type:
+      description:
+        - Whether to return leases, reservations or both.
+      type: str
+      choices: [all, lease, reservation]
+      default: all
+    computer_name:
+      description:
+        - The DHCP server to connect to. The default is the host where the module runs.
+        - The account needs rights on that server, and a connection that can pass on its credentials.
+      type: str
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.windows.dhcp_scope_info
+    - module: ansible.windows.win_dhcp_lease
+
+EXAMPLES: |
+  - name: Get every reservation in a scope
+    zollo.windows.dhcp_lease_info:
+      scope_id: 192.0.2.0
+      type: reservation
+    register: result
+
+  - name: Find the address of a client
+    zollo.windows.dhcp_lease_info:
+      mac: 00:00:5E:00:53:01
+    register: result
+
+RETURN:
+  leases:
+    description: The leases and reservations. Empty when none matches.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      type:
+        description: Either V(lease) or V(reservation).
+        type: str
+        returned: always
+        sample: reservation
+      ip:
+        description: The address.
+        type: str
+        returned: always
+        sample: 192.0.2.100
+      mac:
+        description: The client ID, which is the MAC address for most clients.
+        type: str
+        returned: always
+        sample: 00-00-5e-00-53-01
+      scope_id:
+        description: The network address of the scope.
+        type: str
+        returned: always
+        sample: 192.0.2.0
+      hostname:
+        description: The name of the client, or of the reservation until the client uses it.
+        type: str
+        returned: always
+        sample: printer.example.com
+      description:
+        description: The description of the lease.
+        type: str
+        returned: always
+        sample: Printer on the first floor
+      address_state:
+        description: The state that Windows reports, such as V(Active), V(Declined) or V(InactiveReservation).
+        type: str
+        returned: always
+        sample: InactiveReservation
+      expires:
+        description: When the lease ends, in UTC and ISO 8601 format. Null for a reservation without a lease.
+        type: str
+        returned: always
+        sample: '2026-12-31T12:00:00.0000000Z'
