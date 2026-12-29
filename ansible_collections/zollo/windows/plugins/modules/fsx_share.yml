@@ -1,0 +1,133 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: fsx_share
+  short_description: Manage file shares of Amazon FSx for Windows File Server
+  version_added: 1.0.0
+  description:
+    - Create, change and remove SMB file shares of Amazon FSx for Windows File Server.
+    - The module runs on a Windows host that can reach the file system over WinRM, and uses the PowerShell endpoint
+      C(FSxRemoteAdmin) of the file system.
+    - Options that you leave out keep their value.
+  requirements:
+    - A host in the domain of the file system, because the endpoint only accepts Kerberos
+    - An account in the group of file system administrators
+  options:
+    name:
+      description:
+        - The name of the file share.
+      type: str
+      required: true
+    path:
+      description:
+        - The folder to share, as the file system sees it, such as V(D:\\Data). It must exist.
+        - Required to create a share. It cannot change later, so the module fails when it differs.
+      type: str
+    description:
+      description:
+        - The description of the file share.
+      type: str
+    full_access:
+      description:
+        - The accounts with full access.
+        - This is the complete list. The module removes the accounts that are not in it.
+      type: list
+      elements: str
+    change_access:
+      description:
+        - The accounts that can read and write.
+        - This is the complete list. The module removes the accounts that are not in it.
+      type: list
+      elements: str
+    read_access:
+      description:
+        - The accounts that can read. FSx gives Everyone read access to a new share without any access list.
+        - This is the complete list. The module removes the accounts that are not in it.
+      type: list
+      elements: str
+    no_access:
+      description:
+        - The accounts that the share denies access.
+        - This is the complete list. The module removes the accounts that are not in it.
+      type: list
+      elements: str
+
+    folder_enumeration_mode:
+      description:
+        - Whether users see every file and folder, or only the ones that they can open.
+      type: str
+      choices: [AccessBased, Unrestricted]
+    caching_mode:
+      description:
+        - Which files clients can keep offline.
+      type: str
+      choices: [BranchCache, Documents, Manual, None, Programs]
+    concurrent_user_limit:
+      description:
+        - How many users can connect at the same time. V(0) is no limit.
+      type: int
+    continuously_available:
+      description:
+        - Whether clients keep their open files during a failover.
+      type: bool
+    encrypt:
+      description:
+        - Whether the share requires SMB encryption.
+      type: bool
+    endpoint:
+      description:
+        - The Windows Remote PowerShell endpoint of the file system.
+      type: str
+      required: true
+    username:
+      description:
+        - The account for the endpoint.
+      type: str
+      required: true
+    password:
+      description:
+        - The password of O(username).
+      type: str
+      required: true
+    state:
+      description:
+        - V(present) creates or changes the share.
+        - V(absent) removes the share. The files stay.
+      type: str
+      choices: [absent, present]
+      default: present
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: ansible.windows.win_share
+
+EXAMPLES: |
+  - name: Create the folder
+    ansible.windows.win_file:
+      path: \\amznfsxabcd1234.example.com\D$\Data
+      state: directory
+
+  - name: Share the folder
+    zollo.windows.fsx_share:
+      name: Data
+      path: D:\Data
+      full_access: [EXAMPLE\FileAdmins]
+      change_access: [EXAMPLE\Staff]
+      folder_enumeration_mode: AccessBased
+      endpoint: amznfsxabcd1234.example.com
+      username: EXAMPLE\fsxadmin
+      password: "{{ fsx_password }}"
+
+RETURN: {}

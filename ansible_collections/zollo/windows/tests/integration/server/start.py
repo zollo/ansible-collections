@@ -70,6 +70,7 @@ ansible_winrm_scheme=http
 ansible_winrm_transport=ntlm
 ansible_user=ansible
 ansible_password={password}
+ansible_win_async_startup_timeout=60
 
 [testhost:children]
 windows

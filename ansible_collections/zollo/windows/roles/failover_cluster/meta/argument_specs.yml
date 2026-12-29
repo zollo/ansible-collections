@@ -1,0 +1,92 @@
+---
+argument_specs:
+  main:
+    short_description: Create a Windows Server failover cluster and add its nodes
+    description:
+      - Install Failover Clustering on the hosts of a play, create a cluster from them, and set its disks, networks
+        and quorum.
+    author: [Joe Zollo (@zollo)]
+    version_added: 1.0.0
+    options:
+      failover_cluster_name:
+        description: Name of the cluster.
+        type: str
+        required: true
+      failover_cluster_nodes:
+        description: Names of the nodes. The default is inventory_hostname_short of every host in the play.
+        type: list
+        elements: str
+      failover_cluster_addresses:
+        description: Static addresses of the cluster. The default is DHCP.
+        type: list
+        elements: str
+        default: []
+      failover_cluster_ignored_networks:
+        description: Networks that the cluster gets no address in, such as 192.0.2.0/24.
+        type: list
+        elements: str
+        default: []
+      failover_cluster_access_point:
+        description: Where the cluster gets its name. Dns works without a computer account.
+        type: str
+        choices: [ActiveDirectoryAndDns, Dns, None]
+        default: ActiveDirectoryAndDns
+      failover_cluster_username:
+        description: Account that creates the cluster.
+        type: str
+        required: true
+      failover_cluster_password:
+        description: Password of the account.
+        type: str
+        required: true
+        no_log: true
+      failover_cluster_validate:
+        description: Whether to run the validation tests of Microsoft before the cluster gets new nodes.
+        type: bool
+        default: true
+      failover_cluster_disks:
+        description: Disks to add to the cluster.
+        type: list
+        elements: dict
+        default: []
+        options:
+          unique_id:
+            description: Unique ID, as ansible.windows.win_disk_info returns it.
+            type: str
+            required: true
+          name:
+            description: Name in the cluster.
+            type: str
+            required: true
+      failover_cluster_networks:
+        description: Networks to configure.
+        type: list
+        elements: dict
+        default: []
+        options:
+          address:
+            description: Address of the network, such as 192.0.2.0.
+            type: str
+            required: true
+          name:
+            description: Name.
+            type: str
+          role:
+            description: What the cluster uses it for. None is nothing, and Cluster is only between the nodes.
+            type: str
+            choices: [None, Cluster, ClusterAndClient]
+          metric:
+            description: Metric.
+            type: int
+      failover_cluster_quorum:
+        description: Witness of the cluster. The default keeps the one that Windows chose.
+        type: dict
+        options:
+          type:
+            description: Type of the witness.
+            type: str
+            required: true
+            choices: [none, disk, file_share]
+          resource:
+            description: Name of the cluster disk, or UNC path of the file share.
+            type: str

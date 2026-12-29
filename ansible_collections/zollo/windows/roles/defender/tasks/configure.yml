@@ -1,0 +1,28 @@
+---
+- name: configure | Wait for the service
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      (Get-Service -Name WinDefend).WaitForStatus('Running', '00:03:00')
+    error_action: stop
+
+- name: configure | Turn real-time protection on or off
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/real_time_protection.ps1') }}"
+    parameters:
+      Enabled: "{{ defender_real_time_protection }}"
+    error_action: stop
+  when: defender_real_time_protection is defined
+
+- name: configure | Set the exclusions
+  zollo.windows.defender_exclusion:
+    type: "{{ item.type | default('path') }}"
+    values: "{{ item['values'] }}"
+    state: "{{ item.state | default('present') }}"
+  loop: "{{ defender_exclusions }}"
+  loop_control:
+    label: "{{ item.type | default('path') }}"
+
+- name: configure | Update the security intelligence
+  zollo.windows.defender_update:
+  when: defender_update

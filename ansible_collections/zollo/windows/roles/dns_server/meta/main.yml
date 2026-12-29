@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  author: Joe Zollo (@zollo)
+  description: Install a Windows DNS server and manage its zones and records
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.20"
+  platforms:
+    - name: Windows
+      versions: [all]
+  galaxy_tags: [windows, dns]
+dependencies: []

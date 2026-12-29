@@ -1,0 +1,27 @@
+---
+argument_specs:
+  main:
+    short_description: Remove the computer account and the DNS records of a retired server
+    description:
+      - 'Remove what a retired server leaves in Active Directory: its computer account and its DNS records.'
+    author: [Joe Zollo (@zollo)]
+    version_added: 1.0.0
+    options:
+      active_directory_cleanup_computer:
+        description: Name of the computer. The default is inventory_hostname_short.
+        type: str
+      active_directory_cleanup_host:
+        description: Inventory name of the host that makes the changes.
+        type: str
+        required: true
+      active_directory_cleanup_dns_zone:
+        description: Zone of the DNS records. Without it, the role leaves DNS alone.
+        type: str
+      active_directory_cleanup_dns_server:
+        description: DNS server to change. The default is the host itself.
+        type: str
+      active_directory_cleanup_dns_types:
+        description: Types of the DNS records to remove.
+        type: list
+        elements: str
+        default: [A, AAAA]

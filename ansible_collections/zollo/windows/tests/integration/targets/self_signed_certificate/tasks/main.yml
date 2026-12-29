@@ -1,0 +1,168 @@
+---
+- name: Test the module
+  vars:
+    certificate: &certificate
+      dns_names: [test.example.com, www.test.example.com]
+      friendly_name: Integration test
+      valid_days: 90
+      key_export_policy: Exportable
+  block:
+    - name: Remove what an earlier run left behind
+      zollo.windows.self_signed_certificate:
+        subject: "{{ item }}"
+        state: absent
+      loop: [test.example.com, "CN=client01,OU=Devices,O=Example", signer.example.com]
+
+    - name: Create a certificate without a name
+      zollo.windows.self_signed_certificate:
+        dns_names: []
+      register: unnamed
+      failed_when: "'must not be empty' not in unnamed.msg"
+
+    - name: Renew sooner than the certificate lasts
+      zollo.windows.self_signed_certificate:
+        <<: *certificate
+        renew_days: 90
+      register: renewal
+      failed_when: "'renew_days must be smaller' not in renewal.msg"
+
+    - name: Use a subject that is not valid
+      zollo.windows.self_signed_certificate:
+        subject: CN=a,=b
+      register: invalid
+      failed_when: "'not a valid distinguished name' not in invalid.msg"
+
+    - name: Create the certificate in check mode
+      zollo.windows.self_signed_certificate: *certificate
+      check_mode: true
+      register: create_check
+
+    - name: Create the certificate
+      zollo.windows.self_signed_certificate: *certificate
+      register: create
+
+    - name: Create the certificate again
+      zollo.windows.self_signed_certificate: *certificate
+      register: create_again
+
+    - name: Read the certificate
+      ansible.windows.win_certificate_info:
+        thumbprint: "{{ create.certificate.thumbprint }}"
+      register: info
+
+    - name: Renew the certificate
+      zollo.windows.self_signed_certificate:
+        <<: *certificate
+        valid_days: 200
+        renew_days: 100
+      register: renew
+
+    - name: Renew the certificate again
+      zollo.windows.self_signed_certificate:
+        <<: *certificate
+        valid_days: 200
+        renew_days: 100
+      register: renew_again
+
+    - name: Create a certificate with the same name and another friendly name
+      zollo.windows.self_signed_certificate:
+        <<: *certificate
+        friendly_name: Another
+      register: another
+
+    - name: Create a certificate for client authentication
+      zollo.windows.self_signed_certificate: &client
+        subject: CN=client01, OU=Devices,O=Example
+        type: Custom
+        key_algorithm: ECDSA_nistP256
+        key_usages: [DigitalSignature]
+        text_extensions: ['2.5.29.37={text}1.3.6.1.5.5.7.3.2']
+      register: client
+
+    - name: Create the certificate for client authentication again
+      zollo.windows.self_signed_certificate: *client
+      register: client_again
+
+    - name: Read the certificate for client authentication
+      ansible.windows.win_certificate_info:
+        thumbprint: "{{ client.certificate.thumbprint }}"
+      register: client_info
+
+    - name: Create a certificate for code signing
+      zollo.windows.self_signed_certificate:
+        subject: signer.example.com
+        type: CodeSigningCert
+        key_length: 3072
+        hash_algorithm: SHA384
+      register: signer
+
+    - name: Read the certificate for code signing
+      ansible.windows.win_certificate_info:
+        thumbprint: "{{ signer.certificate.thumbprint }}"
+      register: signer_info
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - create_check is changed
+          - create_check.certificate is not defined
+          - create is changed
+          - create.certificate.subject == 'CN=test.example.com'
+          - create.certificate.dns_names == certificate.dns_names
+          - create.certificate.friendly_name == 'Integration test'
+          - create_again is not changed
+          - create_again.certificate == create.certificate
+          - info.certificates[0].has_private_key
+          - info.certificates[0].intended_purposes is contains('Server Authentication')
+          - renew is changed
+          - renew.certificate.thumbprint != create.certificate.thumbprint
+          - renew.certificate.valid_to > create.certificate.valid_to
+          - renew_again is not changed
+          - renew_again.certificate == renew.certificate
+          - another is changed
+          - client is changed
+          - client.certificate.subject == 'CN=client01, OU=Devices, O=Example'
+          - client_again is not changed
+          - client_info.certificates[0].intended_purposes == ['Client Authentication']
+          - signer.certificate.subject == 'CN=signer.example.com'
+          - signer_info.certificates[0].intended_purposes == ['Code Signing']
+          - signer_info.certificates[0].signature_algorithm == 'sha384RSA'
+
+    - name: Remove the certificates with one friendly name in check mode
+      zollo.windows.self_signed_certificate: &remove
+        subject: test.example.com
+        friendly_name: Integration test
+        state: absent
+      check_mode: true
+      register: remove_check
+
+    - name: Remove the certificates with one friendly name
+      zollo.windows.self_signed_certificate: *remove
+      register: remove
+
+    - name: Remove the certificates with one friendly name again
+      zollo.windows.self_signed_certificate: *remove
+      register: remove_again
+
+    - name: Look for the certificates
+      ansible.windows.win_certificate_info:
+        thumbprint: "{{ item }}"
+      loop:
+        - "{{ create.certificate.thumbprint }}"
+        - "{{ renew.certificate.thumbprint }}"
+        - "{{ another.certificate.thumbprint }}"
+      register: left
+
+    - name: Check what is left
+      ansible.builtin.assert:
+        that:
+          - remove_check is changed
+          - remove is changed
+          - remove_again is not changed
+          - left.results | map(attribute='exists') == [false, false, true]
+  always:
+    - name: Remove every certificate
+      zollo.windows.self_signed_certificate:
+        subject: "{{ item }}"
+        state: absent
+      loop: [test.example.com, "CN=client01,OU=Devices,O=Example", signer.example.com]

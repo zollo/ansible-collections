@@ -1,0 +1,25 @@
+---
+# Runs after domain_controller_info, which creates the domain.
+- name: Test the ad_access_rule module
+  ansible.builtin.include_tasks: access_rule.yml
+
+- name: Let the account manage sites
+  microsoft.ad.group:
+    identity: Enterprise Admins
+    members:
+      add: ["{{ ansible_user }}"]
+
+# This service keeps the connections of an account, with the rights that it had.
+- name: Restart Active Directory Web Services
+  ansible.windows.win_service:
+    name: ADWS
+    state: restarted
+
+- name: Connect again, to use the new rights
+  ansible.builtin.meta: reset_connection
+
+- name: Test the active_directory_site role
+  ansible.builtin.include_tasks: site.yml
+
+- name: Test the active_directory_cleanup role
+  ansible.builtin.include_tasks: cleanup.yml

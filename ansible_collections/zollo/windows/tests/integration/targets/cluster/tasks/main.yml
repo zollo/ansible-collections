@@ -1,0 +1,159 @@
+---
+# The name of this target makes it run before domain_controller_info, because a domain controller cannot be a node.
+# The server is the only node, and gets its shared disks from an iSCSI target on itself.
+- name: Test the failover_cluster and file_server_cluster roles
+  vars:
+    failover_cluster_name: cluster01
+    failover_cluster_nodes: ["{{ node.output[0] }}"]
+    failover_cluster_access_point: Dns
+    failover_cluster_addresses: ["{{ node.output[1] | regex_replace('[0-9]+$', '201') }}"]
+    failover_cluster_username: "{{ ansible_user }}"
+    failover_cluster_password: "{{ ansible_password }}"
+    failover_cluster_disks:
+      - {unique_id: "{{ disks.result[0].id }}", name: Quorum}
+      - {unique_id: "{{ disks.result[1].id }}", name: Data}
+    failover_cluster_quorum: {type: disk, resource: Quorum}
+    file_server_cluster_name: files01
+    file_server_cluster_disk: Data
+    file_server_cluster_addresses: ["{{ node.output[1] | regex_replace('[0-9]+$', '202') }}"]
+    file_server_cluster_username: "{{ ansible_user }}"
+    file_server_cluster_password: "{{ ansible_password }}"
+    file_server_cluster_shares:
+      - name: Data
+        path: S:\Data
+        description: Integration test
+        full: [Administrators]
+        read: [Users]
+  block:
+    - name: Install the iSCSI target
+      ansible.windows.win_feature:
+        name: FS-iSCSITarget-Server
+        include_management_tools: true
+
+    # Nodes in a workgroup need a DNS suffix.
+    - name: Set the DNS suffix
+      ansible.windows.win_regedit:
+        path: HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters
+        name: "{{ item }}"
+        data: example.com
+      loop: [Domain, NV Domain]
+
+    - name: Restart to use the DNS suffix
+      ansible.windows.win_reboot:
+
+    - name: Create the shared disks
+      ansible.windows.win_powershell:
+        script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/disks.ps1') }}"
+        error_action: stop
+      register: disks
+
+    - name: Read the name and the address of the server
+      ansible.windows.win_powershell:
+        script: |
+          $Ansible.Changed = $false
+          $env:COMPUTERNAME
+          $addresses = Get-NetIPAddress -AddressFamily IPv4 | Where-Object PrefixOrigin -NE WellKnown
+          @($addresses)[0].IPAddress
+      register: node
+
+    - name: Create the cluster in check mode
+      ansible.builtin.include_role:
+        name: zollo.windows.failover_cluster
+        apply:
+          check_mode: true
+
+    - name: Create the cluster
+      ansible.builtin.include_role:
+        name: zollo.windows.failover_cluster
+
+    - name: Add the file server
+      ansible.builtin.include_role:
+        name: zollo.windows.file_server_cluster
+
+    - name: Read the cluster
+      ansible.windows.win_powershell: &read
+        script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/read.ps1') }}"
+        error_action: stop
+      register: first
+
+    - name: Run the first role again
+      ansible.builtin.include_role:
+        name: zollo.windows.failover_cluster
+
+    - name: Run the second role again
+      ansible.builtin.include_role:
+        name: zollo.windows.file_server_cluster
+
+    - name: Read the cluster after the second run
+      ansible.windows.win_powershell: *read
+      register: second
+
+    - name: Change the quorum and the network
+      ansible.builtin.include_role:
+        name: zollo.windows.failover_cluster
+      vars:
+        failover_cluster_quorum: {type: none}
+        failover_cluster_networks:
+          - {address: "{{ first.result.network }}", name: Clients, role: ClusterAndClient}
+
+    - name: Change the access to the share
+      ansible.builtin.include_role:
+        name: zollo.windows.file_server_cluster
+      vars:
+        file_server_cluster_shares:
+          - {name: Data, path: 'S:\Data', change: [Users]}
+
+    - name: Read the changed cluster
+      ansible.windows.win_powershell: *read
+      register: changed
+
+    - name: Use another name for the cluster
+      block:
+        - name: Run the role with another name
+          ansible.builtin.include_role:
+            name: zollo.windows.failover_cluster
+          vars:
+            failover_cluster_name: cluster02
+      rescue:
+        - name: Note the failure
+          ansible.builtin.set_fact:
+            renamed: "{{ ansible_failed_result.error[0].output }}"
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - first.result.name == 'cluster01'
+          - first.result.nodes == [node.output[0]]
+          - first.result.disks == ['Data', 'Quorum']
+          - first.result.witness == 'Quorum'
+          - first.result.group == 'FileServer Online'
+          - first.result.share == 'S:\\Data Integration test'
+          - first.result.access == ['BUILTIN\\Administrators Full', 'BUILTIN\\Users Read']
+          - second.result == first.result
+          - changed.result.witness == ''
+          - changed.result.network_name == 'Clients'
+          - changed.result.share == 'S:\\Data '
+          - changed.result.access == ['BUILTIN\\Users Change']
+          - "'already a node of the cluster cluster01' in renamed"
+  always:
+    - name: Remove the cluster and the shared disks
+      ansible.windows.win_powershell:
+        script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/remove.ps1') }}"
+      become: true
+      become_method: ansible.builtin.runas
+      become_user: "{{ ansible_user }}"
+
+    - name: Remove the features
+      ansible.windows.win_feature:
+        name: [Failover-Clustering, FS-iSCSITarget-Server]
+        state: absent
+
+    - name: Remove the DNS suffix
+      ansible.windows.win_regedit:
+        path: HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters
+        name: "{{ item }}"
+        data: ""
+      loop: [Domain, NV Domain]
+
+    - name: Restart to complete the removal
+      ansible.windows.win_reboot:

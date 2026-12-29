@@ -1,0 +1,60 @@
+---
+argument_specs:
+  main:
+    short_description: Add a clustered file server to a failover cluster
+    description:
+      - Add a file server for general use to a failover cluster, and share folders on its disk.
+    author: [Joe Zollo (@zollo)]
+    version_added: 1.0.0
+    options:
+      file_server_cluster_name:
+        description: Name of the file server.
+        type: str
+        required: true
+      file_server_cluster_disk:
+        description: Name of the cluster disk.
+        type: str
+        required: true
+      file_server_cluster_addresses:
+        description: Static addresses of the file server. The default is DHCP.
+        type: list
+        elements: str
+        default: []
+      file_server_cluster_username:
+        description: Administrator of the cluster.
+        type: str
+        required: true
+      file_server_cluster_password:
+        description: Password of the account.
+        type: str
+        required: true
+        no_log: true
+      file_server_cluster_shares:
+        description: Shares on the disk.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description: Name.
+            type: str
+            required: true
+          path:
+            description: Folder, which the role creates.
+            type: str
+            required: true
+          description:
+            description: Description.
+            type: str
+          full:
+            description: Accounts with full access.
+            type: list
+            elements: str
+          change:
+            description: Accounts with read and write access.
+            type: list
+            elements: str
+          read:
+            description: Accounts with read access.
+            type: list
+            elements: str

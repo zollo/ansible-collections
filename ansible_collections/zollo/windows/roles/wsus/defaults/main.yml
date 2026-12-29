@@ -1,0 +1,43 @@
+---
+wsus_content_path: C:\WSUS
+
+# Without an upstream server, WSUS synchronizes with Microsoft Update.
+# wsus_upstream_server: wsus01.example.com
+wsus_upstream_port: 8530
+wsus_upstream_tls: false
+# A replica takes its approvals, computer groups, products and classifications from the upstream server.
+wsus_replica: false
+
+wsus_languages: [en]
+wsus_client_side_targeting: true
+wsus_sync_automatically: true
+wsus_sync_time: "02:00:00"
+wsus_syncs_per_day: 2
+
+wsus_computer_groups: []
+wsus_classifications:
+  - Critical Updates
+  - Definition Updates
+  - Security Updates
+  - Update Rollups
+wsus_products:
+  - Microsoft Defender Antivirus
+  - Microsoft Server operating system-21H2
+  - Microsoft Server Operating System-24H2
+  - Windows Server 2019
+wsus_approval_rules: []
+# - name: Security updates for servers
+#   classifications: [Critical Updates, Security Updates]
+#   products: [Windows Server 2019]
+#   groups: [Servers]
+
+# WSUS downloads the list of products and classifications before it can select any. This is how long to wait.
+wsus_catalog_timeout: 3600
+
+# wsus_email:
+#   smtp_host: smtp.example.com
+#   sender_name: WSUS
+#   sender_address: wsus@example.com
+
+wsus_app_pool_queue_length: 2000
+wsus_app_pool_private_memory: 0

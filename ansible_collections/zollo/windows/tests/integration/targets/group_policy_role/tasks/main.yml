@@ -1,0 +1,195 @@
+---
+# Runs after domain_controller_info, which creates the domain.
+- name: Test the role and the modules
+  vars:
+    key: HKLM\Software\Policies\Zollo\Test
+    group_policy_objects:
+      - name: Role test
+        description: Integration test
+        status: user_disabled
+        registry_values:
+          - {key: "{{ key }}", value_name: Text, type: string, value: works}
+        links:
+          - target: OU=Policies,DC=ansible,DC=test
+            enforced: true
+      - name: Role test without links
+    group_policy_inheritance:
+      - target: OU=Policies,DC=ansible,DC=test
+        blocked: true
+  block:
+    - name: Create the organizational unit
+      microsoft.ad.ou:
+        name: Policies
+        path: DC=ansible,DC=test
+        protect_from_deletion: false
+
+    - name: Run the role
+      ansible.builtin.include_role:
+        name: zollo.windows.group_policy
+
+    - name: Read the policy
+      ansible.windows.win_powershell: &read
+        script: |
+          $Ansible.Changed = $false
+          $policy = Get-GPO -Name 'Role test'
+          $inheritance = Get-GPInheritance -Target 'OU=Policies,DC=ansible,DC=test'
+          $Ansible.Result = @{
+              comment = $policy.Description
+              status = [String]$policy.GpoStatus
+              version = $policy.Computer.DSVersion
+              blocked = $inheritance.GpoInheritanceBlocked
+              links = @($inheritance.GpoLinks | ForEach-Object { "$($_.DisplayName) $($_.Enabled) $($_.Enforced)" })
+              names = @((Get-GPO -All | Where-Object DisplayName -Like 'Role test*').DisplayName | Sort-Object)
+          }
+      register: first
+
+    - name: Run the role again
+      ansible.builtin.include_role:
+        name: zollo.windows.group_policy
+
+    - name: Read the policy after the second run
+      ansible.windows.win_powershell: *read
+      register: second
+
+    - name: Check the role
+      ansible.builtin.assert:
+        that:
+          - first.result.comment == 'Integration test'
+          - first.result.status == 'UserSettingsDisabled'
+          - first.result.blocked
+          - first.result.links == ['Role test True True']
+          - first.result.names == ['Role test', 'Role test without links']
+          - second.result == first.result
+
+    - name: Create a policy in check mode
+      zollo.windows.group_policy_object: &policy
+        name: Module test
+        description: First
+        registry_values:
+          - {key: "{{ key }}", value_name: String, type: string, value: text}
+          - {key: "{{ key }}", value_name: Expand, type: expandstring, value: '%TEMP%'}
+          - {key: "{{ key }}", value_name: Small, type: dword, value: 4294967295}
+          - {key: "{{ key }}", value_name: Large, type: qword, value: 5000000000}
+          - {key: "{{ key }}", value_name: List, type: multistring, value: [one, two]}
+          - {key: "{{ key }}", value_name: Bytes, type: binary, value: "01,ff"}
+      check_mode: true
+      register: create_check
+
+    - name: Create a policy
+      zollo.windows.group_policy_object: *policy
+      register: create
+
+    - name: Create the policy again
+      zollo.windows.group_policy_object: *policy
+      register: create_again
+
+    - name: Read the values
+      ansible.windows.win_powershell: &values
+        script: |
+          $Ansible.Changed = $false
+          Get-GPRegistryValue -Name 'Module test' -Key HKLM\Software\Policies\Zollo\Test | Sort-Object ValueName |
+              ForEach-Object {
+                  $data = @($_.Value | ForEach-Object { ([String]$_).TrimEnd([Char]0) }) -join '|'
+                  "$($_.ValueName) $($_.Type) $data"
+              }
+      register: values
+
+    - name: Change the policy
+      zollo.windows.group_policy_object: &change
+        name: Module test
+        description: ""
+        status: all_disabled
+        registry_values:
+          - {key: "{{ key }}", value_name: Small, type: dword, value: 1}
+          - {key: "{{ key }}", value_name: Large, state: absent}
+          - {key: "{{ key }}", value_name: Missing, state: absent}
+        domain: ansible.test
+      diff: true
+      register: change
+
+    - name: Change the policy again
+      zollo.windows.group_policy_object: *change
+      register: change_again
+
+    - name: Read the changed values
+      ansible.windows.win_powershell: *values
+      register: changed_values
+
+    - name: Use data that does not fit
+      zollo.windows.group_policy_object:
+        name: Module test
+        registry_values: [{key: "{{ key }}", value_name: Small, type: dword, value: 4294967296}]
+      register: invalid
+      failed_when: "'is not valid for the type dword' not in invalid.msg"
+
+    - name: Allow the inheritance in check mode
+      zollo.windows.group_policy_inheritance: &allow
+        target: OU=Policies,DC=ansible,DC=test
+        blocked: false
+      check_mode: true
+      register: allow_check
+
+    - name: Allow the inheritance
+      zollo.windows.group_policy_inheritance: *allow
+      register: allow
+
+    - name: Allow the inheritance again
+      zollo.windows.group_policy_inheritance: *allow
+      register: allow_again
+
+    - name: Use a target that does not exist
+      zollo.windows.group_policy_inheritance:
+        target: OU=Missing,DC=ansible,DC=test
+        blocked: true
+      register: missing
+      failed_when: "'Failed to read the Group Policy inheritance' not in missing.msg"
+
+    - name: Remove the policy
+      zollo.windows.group_policy_object: &remove
+        name: Module test
+        state: absent
+      register: remove
+
+    - name: Remove the policy again
+      zollo.windows.group_policy_object: *remove
+      register: remove_again
+
+    - name: Check the modules
+      ansible.builtin.assert:
+        that:
+          - create_check is changed
+          - create_check.guid is not defined
+          - create is changed
+          - create.guid is match('[0-9a-f-]{36}$')
+          - create_again is not changed
+          - >-
+            values.output == ['Bytes Binary 1|255', 'Expand ExpandString %TEMP%', 'Large QWord 5000000000',
+            'List MultiString one|two', 'Small DWord -1', 'String String text']
+          - change is changed
+          - change.guid == create.guid
+          - change.diff.before.description == 'First'
+          - change.diff.after.status == 'AllSettingsDisabled'
+          - change_again is not changed
+          - "'Small DWord 1' in changed_values.output"
+          - changed_values.output | select('match', 'Large') | length == 0
+          - allow_check is changed
+          - allow is changed
+          - allow_again is not changed
+          - remove is changed
+          - remove_again is not changed
+  always:
+    - name: Remove the policies
+      ansible.builtin.include_role:
+        name: zollo.windows.group_policy
+      vars:
+        group_policy_inheritance: []
+        group_policy_objects:
+          - {name: Role test, state: absent}
+          - {name: Role test without links, state: absent}
+          - {name: Module test, state: absent}
+
+    - name: Remove the organizational unit
+      microsoft.ad.ou:
+        name: Policies
+        path: DC=ansible,DC=test
+        state: absent

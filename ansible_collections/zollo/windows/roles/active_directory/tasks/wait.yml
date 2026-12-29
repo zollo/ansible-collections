@@ -1,0 +1,14 @@
+---
+# Ansible skips this in check mode. After the restart, Windows accepts connections minutes before Active Directory does.
+- name: wait | Ask the server for its domain
+  ansible.windows.win_powershell:
+    script: |
+      $Ansible.Changed = $false
+      $null = Get-ADDomain -Server localhost
+      $null = Get-ADRootDSE -Server localhost
+      if (-not (Get-SmbShare -Name SYSVOL -ErrorAction SilentlyContinue)) { throw 'SYSVOL is not shared yet' }
+    error_action: stop
+  register: __active_directory_ready
+  until: __active_directory_ready is success
+  retries: 90
+  delay: 10

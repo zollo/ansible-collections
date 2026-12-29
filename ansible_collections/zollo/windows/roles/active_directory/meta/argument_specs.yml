@@ -1,0 +1,66 @@
+---
+argument_specs:
+  main:
+    short_description: Create an Active Directory domain, and add and remove domain controllers
+    description: ['Create an Active Directory domain, add domain controllers to it, or demote them.']
+    author: [Joe Zollo (@zollo)]
+    version_added: 1.0.0
+    options:
+      active_directory_state:
+        description: domain creates a new forest with one domain. domain_controller adds the server to a domain.
+          member_server demotes it.
+        type: str
+        choices: [domain, domain_controller, member_server]
+        default: domain_controller
+      active_directory_domain_name:
+        description: DNS name of the domain. Required, except to demote.
+        type: str
+      active_directory_safe_mode_password:
+        description: Password for Directory Services Restore Mode. Required, except to demote.
+        type: str
+        no_log: true
+      active_directory_admin_username:
+        description: Domain administrator. Required, except to create a domain.
+        type: str
+      active_directory_admin_password:
+        description: Password of the domain administrator.
+        type: str
+        no_log: true
+      active_directory_local_admin_password:
+        description: New password of the local administrator. Required to demote.
+        type: str
+        no_log: true
+      active_directory_netbios_name:
+        description: Short name of a new domain.
+        type: str
+      active_directory_site:
+        description: Site of the domain controller.
+        type: str
+      active_directory_database_path:
+        description: Folder of the database.
+        type: str
+      active_directory_log_path:
+        description: Folder of the logs.
+        type: str
+      active_directory_sysvol_path:
+        description: Folder of SYSVOL.
+        type: str
+      active_directory_install_dns:
+        description: Whether to install the DNS server.
+        type: bool
+      active_directory_dns_delegation:
+        description: Whether to create a delegation for a new domain in the parent zone.
+        type: bool
+      active_directory_domain_mode:
+        description: Functional level of a new domain.
+        type: str
+      active_directory_forest_mode:
+        description: Functional level of a new forest.
+        type: str
+      active_directory_media_path:
+        description: Folder with installation media, to copy less over the network.
+        type: str
+      active_directory_reboot_timeout:
+        description: How long a restart can take, in seconds.
+        type: int
+        default: 1200

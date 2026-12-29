@@ -1,0 +1,20 @@
+---
+- name: member_server | Demote the domain controller
+  microsoft.ad.domain_controller:
+    state: member_server
+    domain_admin_user: "{{ active_directory_admin_username }}"
+    domain_admin_password: "{{ active_directory_admin_password }}"
+    local_admin_password: "{{ active_directory_local_admin_password }}"
+    reboot: true
+    reboot_timeout: "{{ active_directory_reboot_timeout }}"
+
+- name: member_server | Remove the server roles
+  ansible.windows.win_feature:
+    name: [AD-Domain-Services, DNS]
+    state: absent
+  register: __active_directory_features
+
+- name: member_server | Restart to complete the removal
+  ansible.windows.win_reboot:
+    reboot_timeout: "{{ active_directory_reboot_timeout }}"
+  when: __active_directory_features.reboot_required

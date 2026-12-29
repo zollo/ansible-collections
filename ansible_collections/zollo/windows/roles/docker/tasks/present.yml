@@ -1,0 +1,43 @@
+---
+- name: present | Turn on containers
+  ansible.windows.win_feature:
+    name: Containers
+  register: __docker_feature
+
+- name: present | Restart to complete the change
+  ansible.windows.win_reboot:
+  when: __docker_feature.reboot_required
+
+- name: present | Create the folder of the configuration
+  ansible.windows.win_file:
+    path: C:\ProgramData\docker\config
+    state: directory
+
+- name: present | Write the configuration
+  ansible.windows.win_copy:
+    content: "{{ docker_daemon_config | to_nice_json(sort_keys=true) }}\n"
+    dest: C:\ProgramData\docker\config\daemon.json
+  register: __docker_config
+
+- name: present | Install Docker, change its version, or load its new configuration
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/install.ps1') }}"
+    parameters:
+      Version: "{{ docker_version }}"
+      Url: "{{ docker_download_url }}"
+      Path: "{{ docker_install_path }}"
+      Reload: "{{ __docker_config is changed }}"
+    error_action: stop
+
+- name: present | Add the client to the path
+  ansible.windows.win_path:
+    elements: "{{ docker_install_path }}"
+
+- name: present | Download the images
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/image.ps1') }}"
+    parameters:
+      Docker: "{{ docker_install_path }}\\docker.exe"
+      Image: "{{ item }}"
+    error_action: stop
+  loop: "{{ docker_images }}"

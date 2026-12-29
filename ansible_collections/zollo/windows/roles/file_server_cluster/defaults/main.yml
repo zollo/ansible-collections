@@ -1,0 +1,16 @@
+---
+# Required: the name of the file server, and the cluster disk that it uses.
+# file_server_cluster_name: files01
+# file_server_cluster_disk: Data
+
+# One address for each subnet of the nodes. Without any, the file server uses DHCP.
+file_server_cluster_addresses: []
+
+# Required: an administrator of the cluster.
+# file_server_cluster_username: EXAMPLE\cluster-admin
+# file_server_cluster_password: "{{ vault_cluster_password }}"
+
+file_server_cluster_shares: []
+# - name: Data
+#   path: E:\Data
+#   change: [EXAMPLE\Staff]

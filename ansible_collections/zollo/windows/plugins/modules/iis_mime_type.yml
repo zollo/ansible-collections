@@ -1,0 +1,66 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: iis_mime_type
+  short_description: Manage MIME types of IIS
+  version_added: 1.0.0
+  description:
+    - Add, change and remove the MIME types that IIS sends for file extensions.
+  requirements:
+    - The C(WebAdministration) PowerShell module, which is part of the management tools of IIS
+  options:
+    extension:
+      description:
+        - The file extension. The module adds the dot when it is missing.
+        - V(.) is for files without an extension, and V(.*) is for all others that have no MIME type.
+      type: str
+      required: true
+    mime_type:
+      description:
+        - The MIME type. Required when O(state=present).
+      type: str
+
+    site:
+      description:
+        - The website, or the path of an application or folder in it, such as V(Default Web Site/app).
+        - The default is the whole server.
+      type: str
+
+    state:
+      description:
+        - V(present) adds or changes the MIME type.
+        - V(absent) removes it. IIS then refuses to send files with that extension.
+      type: str
+      choices: [absent, present]
+      default: present
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: full
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.windows.iis_mime_type_info
+    - module: microsoft.iis.website
+
+EXAMPLES: |
+  - name: Serve web app manifests
+    zollo.windows.iis_mime_type:
+      extension: .webmanifest
+      mime_type: application/manifest+json
+
+  - name: Do not serve log files from one website
+    zollo.windows.iis_mime_type:
+      extension: .log
+      site: Default Web Site
+      state: absent
+
+RETURN: {}

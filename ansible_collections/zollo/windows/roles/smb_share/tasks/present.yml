@@ -1,0 +1,35 @@
+---
+- name: present | Create the folder
+  ansible.windows.win_file:
+    path: "{{ smb_share_path }}"
+    state: directory
+  register: __smb_share_folder
+
+# In check mode, the next modules fail when the folder does not exist yet.
+- name: present | Set the permissions of the folder
+  ansible.windows.win_acl:
+    path: "{{ smb_share_path }}"
+    user: "{{ item.account }}"
+    rights: "{{ item.rights }}"
+    type: "{{ item.type | default('allow') }}"
+    inherit: "{{ item.inherit | default(omit) }}"
+    propagation: "{{ item.propagation | default(omit) }}"
+    state: "{{ item.state | default('present') }}"
+  loop: "{{ smb_share_folder_permissions }}"
+  loop_control:
+    label: "{{ item.account }}"
+  when: not (ansible_check_mode and __smb_share_folder is changed)
+
+- name: present | Share the folder
+  ansible.windows.win_share:
+    name: "{{ smb_share_name }}"
+    path: "{{ smb_share_path }}"
+    description: "{{ smb_share_description }}"
+    full: "{{ smb_share_full | join(',') }}"
+    change: "{{ smb_share_change | join(',') }}"
+    read: "{{ smb_share_read | join(',') }}"
+    deny: "{{ smb_share_deny | join(',') }}"
+    list: "{{ smb_share_list }}"
+    caching_mode: "{{ smb_share_caching_mode }}"
+    encrypt: "{{ smb_share_encrypt }}"
+  when: not (ansible_check_mode and __smb_share_folder is changed)

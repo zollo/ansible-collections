@@ -1,0 +1,129 @@
+---
+argument_specs:
+  main:
+    short_description: Install and configure Windows Server Update Services
+    description:
+      - Install Windows Server Update Services (WSUS) with the Windows Internal Database, as a server that synchronizes
+        with Microsoft or with another WSUS server.
+    author: [Joe Zollo (@zollo)]
+    version_added: 1.0.0
+    options:
+      wsus_content_path:
+        description: Folder of the updates.
+        type: str
+        default: C:\WSUS
+      wsus_upstream_server:
+        description: WSUS server to synchronize with. The default is Microsoft Update.
+        type: str
+      wsus_upstream_port:
+        description: Port of the upstream server.
+        type: int
+        default: 8530
+      wsus_upstream_tls:
+        description: Whether the upstream server uses HTTPS.
+        type: bool
+        default: false
+      wsus_replica:
+        description: Whether to take the approvals, groups and products from the upstream server.
+        type: bool
+        default: false
+      wsus_languages:
+        description: Languages of the updates.
+        type: list
+        elements: str
+        default: [en]
+      wsus_client_side_targeting:
+        description: Whether Group Policy assigns the computers to groups.
+        type: bool
+        default: true
+      wsus_sync_automatically:
+        description: Whether to synchronize on a schedule.
+        type: bool
+        default: true
+      wsus_sync_time:
+        description: Time of the first synchronization of the day, in UTC.
+        type: str
+        default: 02:00:00
+      wsus_syncs_per_day:
+        description: Synchronizations per day.
+        type: int
+        default: 2
+      wsus_computer_groups:
+        description: Computer groups to create.
+        type: list
+        elements: str
+        default: []
+      wsus_classifications:
+        description: Classifications to synchronize. This is the complete list.
+        type: list
+        elements: str
+        default: [Critical Updates, Definition Updates, Security Updates, Update Rollups]
+      wsus_products:
+        description: Products to synchronize, with the titles that WSUS shows. This is the complete list.
+        type: list
+        elements: str
+        default:
+          - Microsoft Defender Antivirus
+          - Microsoft Server operating system-21H2
+          - Microsoft Server Operating System-24H2
+          - Windows Server 2019
+      wsus_approval_rules:
+        description: Automatic approval rules.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description: Name.
+            type: str
+            required: true
+          classifications:
+            description: Classifications.
+            type: list
+            elements: str
+          products:
+            description: Products. The default is all of them.
+            type: list
+            elements: str
+          groups:
+            description: Computer groups. The default is all computers.
+            type: list
+            elements: str
+          enabled:
+            description: Whether the rule is enabled.
+            type: bool
+          state:
+            description: Whether the rule exists.
+            type: str
+            choices: [absent, present]
+      wsus_catalog_timeout:
+        description: How long to wait for the list of products, in seconds.
+        type: int
+        default: 3600
+      wsus_email:
+        description: Mail server for notifications.
+        type: dict
+        options:
+          smtp_host:
+            description: Mail server.
+            type: str
+          smtp_port:
+            description: Port.
+            type: int
+          smtp_username:
+            description: Account.
+            type: str
+          sender_name:
+            description: Name of the sender.
+            type: str
+          sender_address:
+            description: Address of the sender.
+            type: str
+      wsus_app_pool_queue_length:
+        description: Requests that IIS queues for WSUS.
+        type: int
+        default: 2000
+      wsus_app_pool_private_memory:
+        description: Memory limit of the application pool in KB. 0 is no limit.
+        type: int
+        default: 0

@@ -1,0 +1,70 @@
+---
+- name: Test the role
+  vars:
+    dns_server_zones:
+      - name: role.example.com
+      - name: partner.example.com
+        type: forwarder
+        dns_servers: [192.0.2.53]
+    dns_server_records:
+      - zone: role.example.com
+        name: www
+        value: [192.0.2.80, 192.0.2.81]
+      - zone: role.example.com
+        name: web
+        type: CNAME
+        value: [www.role.example.com]
+        ttl: 60
+  block:
+    - name: Run the role
+      ansible.builtin.include_role:
+        name: zollo.windows.dns_server
+
+    - name: Read the zones and the records
+      ansible.windows.win_powershell: &read
+        script: |
+          $Ansible.Changed = $false
+          $zones = Get-DnsServerZone | Where-Object ZoneName -Like *.example.com
+          $records = Get-DnsServerResourceRecord -ZoneName role.example.com
+          $Ansible.Result = @{
+              zones = @($zones | ForEach-Object { "$($_.ZoneName) $($_.ZoneType)" })
+              addresses = @(($records | Where-Object HostName -EQ www).RecordData.IPv4Address.IPAddressToString)
+              alias = [String]($records | Where-Object HostName -EQ web).RecordData.HostNameAlias
+              ttl = ($records | Where-Object HostName -EQ web).TimeToLive.TotalSeconds
+              serial = ($records | Where-Object RecordType -EQ SOA).RecordData.SerialNumber
+          }
+      register: first
+
+    - name: Run the role again
+      ansible.builtin.include_role:
+        name: zollo.windows.dns_server
+
+    - name: Read the zones and the records after the second run
+      ansible.windows.win_powershell: *read
+      register: second
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - first.result.zones | sort == ['partner.example.com Forwarder', 'role.example.com Primary']
+          - first.result.addresses | sort == ['192.0.2.80', '192.0.2.81']
+          - first.result.alias == 'www.role.example.com.'
+          - first.result.ttl == 60
+          - second.result == first.result
+  always:
+    - name: Remove the zones
+      ansible.builtin.include_role:
+        name: zollo.windows.dns_server
+      vars:
+        dns_server_records: []
+        dns_server_zones:
+          - {name: role.example.com, state: absent}
+          - {name: partner.example.com, type: forwarder, state: absent}
+
+    - name: Look for the zones
+      zollo.windows.dns_zone_info:
+      register: left
+
+    - name: Check that they are gone
+      ansible.builtin.assert:
+        that: left.zones | map(attribute='name') | intersect(['role.example.com', 'partner.example.com']) == []

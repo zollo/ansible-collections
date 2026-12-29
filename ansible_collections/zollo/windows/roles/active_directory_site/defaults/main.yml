@@ -1,0 +1,19 @@
+---
+# Required: the name of the site.
+# active_directory_site_name: London
+# active_directory_site_description: Branch office
+
+# Set this to connect the site to an existing one.
+# active_directory_site_link_to: Default-First-Site-Name
+active_directory_site_link_name: "{{ active_directory_site_link_to | default('') }}-{{ active_directory_site_name }}"
+active_directory_site_link_cost: 100
+active_directory_site_link_interval: 15
+active_directory_site_link_notification: true
+
+active_directory_site_subnets: []
+# - name: 192.0.2.0/24
+#   description: Servers
+#   location: London
+#   reverse_zone: true
+active_directory_site_reverse_zones: true
+active_directory_site_reverse_zone_replication: forest

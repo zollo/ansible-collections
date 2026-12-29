@@ -1,0 +1,45 @@
+---
+- name: Install the Group Policy and Active Directory management tools
+  ansible.windows.win_feature:
+    name: [GPMC, RSAT-AD-PowerShell]
+  register: __group_policy_feature
+
+# In check mode, the modules fail while the tools or a new policy are pending.
+- name: Create, change and remove the Group Policy Objects
+  zollo.windows.group_policy_object:
+    name: "{{ item.name }}"
+    description: "{{ item.description | default(omit) }}"
+    status: "{{ item.status | default(omit) }}"
+    registry_values: "{{ item.registry_values | default(omit) }}"
+    state: "{{ item.state | default('present') }}"
+  loop: "{{ group_policy_objects }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: not (ansible_check_mode and __group_policy_feature is changed)
+  register: __group_policy_objects
+
+# Windows removes the links together with a Group Policy Object.
+- name: Link the Group Policy Objects
+  microsoft.ad.gpo:
+    name: "{{ item.0.name }}"
+    target: "{{ item.1.target }}"
+    enabled: "{{ item.1.enabled | default(omit) }}"
+    enforced: "{{ item.1.enforced | default(omit) }}"
+    order: "{{ item.1.order | default(omit) }}"
+    state: "{{ item.1.state | default('present') }}"
+  loop: >-
+    {{ group_policy_objects | rejectattr('state', 'defined') | subelements('links', skip_missing=true)
+       + group_policy_objects | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present')
+       | subelements('links', skip_missing=true) }}
+  loop_control:
+    label: "{{ item.0.name }} on {{ item.1.target }}"
+  when: not (ansible_check_mode and (__group_policy_feature is changed or __group_policy_objects is changed))
+
+- name: Block or allow the inheritance of Group Policy
+  zollo.windows.group_policy_inheritance:
+    target: "{{ item.target }}"
+    blocked: "{{ item.blocked }}"
+  loop: "{{ group_policy_inheritance }}"
+  loop_control:
+    label: "{{ item.target }}"
+  when: not (ansible_check_mode and __group_policy_feature is changed)

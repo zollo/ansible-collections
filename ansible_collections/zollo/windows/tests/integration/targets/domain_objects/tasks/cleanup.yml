@@ -1,0 +1,61 @@
+---
+- name: Test the role
+  vars:
+    active_directory_cleanup_computer: retired01
+    active_directory_cleanup_host: "{{ inventory_hostname }}"
+    active_directory_cleanup_dns_zone: ansible.test
+  block:
+    - name: Create the computers
+      microsoft.ad.computer:
+        name: "{{ item }}"
+      loop: [retired01, retired02]
+
+    - name: Create the DNS records
+      ansible.windows.win_dns_record:
+        zone: ansible.test
+        name: "{{ item.name }}"
+        type: "{{ item.type }}"
+        value: "{{ item.value }}"
+      loop:
+        - {name: retired01, type: A, value: 192.0.2.1}
+        - {name: retired01, type: AAAA, value: "2001:db8::1"}
+        - {name: retired02, type: A, value: 192.0.2.2}
+
+    - name: Remove one computer in check mode
+      ansible.builtin.include_role:
+        name: zollo.windows.active_directory_cleanup
+        apply:
+          check_mode: true
+
+    - name: Read what is left after check mode
+      ansible.windows.win_powershell: &read
+        script: |
+          $Ansible.Changed = $false
+          Get-ADComputer -Filter "Name -like 'retired*'" | Sort-Object Name | ForEach-Object Name
+          Get-DnsServerResourceRecord -ZoneName ansible.test | Where-Object HostName -Like retired* |
+              ForEach-Object { "$($_.HostName) $($_.RecordType)" } | Sort-Object
+      register: checked
+
+    - name: Remove one computer
+      ansible.builtin.include_role:
+        name: zollo.windows.active_directory_cleanup
+
+    - name: Remove the computer again
+      ansible.builtin.include_role:
+        name: zollo.windows.active_directory_cleanup
+
+    - name: Read what is left
+      ansible.windows.win_powershell: *read
+      register: left
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - checked.output | length == 5
+          - left.output == ['retired02', 'retired02 A']
+  always:
+    - name: Remove the other computer
+      ansible.builtin.include_role:
+        name: zollo.windows.active_directory_cleanup
+      vars:
+        active_directory_cleanup_computer: retired02

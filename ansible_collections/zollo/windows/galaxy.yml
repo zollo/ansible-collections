@@ -6,9 +6,9 @@ version: 1.0.0
 readme: README.md
 authors:
   - Joe Zollo (github.com/zollo)
-description: Manage Windows Server roles that ansible.windows and microsoft.ad do not cover, and Windows Admin Center
+description: Manage Windows Server roles and features that ansible.windows and microsoft.ad do not cover
 license_file: LICENSE
-tags: [windows, dhcp, dns, active_directory, windows_admin_center]
+tags: [windows, dhcp, dns, active_directory, group_policy, iis, defender, docker, wsus, cluster, windows_admin_center]
 dependencies:
   ansible.windows: ">=3.10.0"
   microsoft.ad: ">=1.12.0"

@@ -1,0 +1,129 @@
+---
+- name: Test the role
+  vars:
+    smb_share_name: integration
+    smb_share_path: C:\integration
+  block:
+    - name: Share the folder
+      ansible.builtin.include_role:
+        name: zollo.windows.smb_share
+      vars: &share
+        smb_share_description: Integration test
+        smb_share_full: [Administrators]
+        smb_share_read: [Users]
+        smb_share_deny: [Guests]
+        smb_share_encrypt: true
+        smb_share_caching_mode: None
+        smb_share_folder_permissions:
+          - account: Users
+            rights: Modify
+
+    - name: Read the share
+      ansible.windows.win_powershell: &read
+        script: |
+          $Ansible.Changed = $false
+          $share = Get-SmbShare -Name integration
+          $acl = Get-Acl -Path C:\integration
+          $Ansible.Result = @{
+              path = $share.Path
+              description = $share.Description
+              encrypt = $share.EncryptData
+              caching = [String]$share.CachingMode
+              enumeration = [String]$share.FolderEnumerationMode
+              access = @(
+                  Get-SmbShareAccess -Name integration |
+                      ForEach-Object { "$($_.AccountName) $($_.AccessControlType) $($_.AccessRight)" } | Sort-Object
+              )
+              folder = @(
+                  $acl.Access | Where-Object { -not $_.IsInherited } |
+                      ForEach-Object { "$($_.IdentityReference) $($_.FileSystemRights)" }
+              )
+          }
+      register: first
+
+    - name: Share the folder again
+      ansible.builtin.include_role:
+        name: zollo.windows.smb_share
+      vars: *share
+
+    - name: Read the share after the second run
+      ansible.windows.win_powershell: *read
+      register: second
+
+    - name: Change the access in check mode
+      ansible.builtin.include_role:
+        name: zollo.windows.smb_share
+        apply:
+          check_mode: true
+      vars:
+        smb_share_change: [Users]
+
+    - name: Read the share after check mode
+      ansible.windows.win_powershell: *read
+      register: checked
+
+    - name: Change the access
+      ansible.builtin.include_role:
+        name: zollo.windows.smb_share
+      vars:
+        smb_share_change: [Users]
+
+    - name: Read the changed share
+      ansible.windows.win_powershell: *read
+      register: changed
+
+    - name: Write and read a file through the share
+      ansible.windows.win_powershell:
+        script: |
+          Set-Content -Path \\localhost\integration\test.txt -Value works
+          Get-Content -Path C:\integration\test.txt
+        error_action: stop
+      become: true
+      become_method: ansible.builtin.runas
+      become_user: "{{ ansible_user }}"
+      register: file
+
+    - name: Stop sharing the folder, but keep it
+      ansible.builtin.include_role:
+        name: zollo.windows.smb_share
+      vars:
+        smb_share_state: absent
+
+    - name: Look for the file
+      ansible.windows.win_stat:
+        path: C:\integration\test.txt
+      register: kept
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - first.result.path == 'C:\\integration'
+          - first.result.description == 'Integration test'
+          - first.result.encrypt
+          - first.result.caching == 'None'
+          - first.result.enumeration == 'AccessBased'
+          - >-
+            first.result.access == ['BUILTIN\\Administrators Allow Full', 'BUILTIN\\Guests Deny Full',
+            'BUILTIN\\Users Allow Read']
+          - first.result.folder | select('match', 'BUILTIN.Users Modify') | length == 1
+          - second.result == first.result
+          - checked.result == first.result
+          - changed.result.access == ['BUILTIN\\Users Allow Change']
+          - file.output == ['works']
+          - kept.stat.exists
+  always:
+    - name: Remove the share and the folder
+      ansible.builtin.include_role:
+        name: zollo.windows.smb_share
+      vars:
+        smb_share_state: absent
+        smb_share_remove_folder: true
+
+    - name: Look for the folder at the end
+      ansible.windows.win_stat:
+        path: C:\integration
+      register: removed
+
+    - name: Check that it is gone
+      ansible.builtin.assert:
+        that: not removed.stat.exists

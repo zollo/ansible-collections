@@ -1,0 +1,3 @@
+---
+- name: Create or remove the share
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/{{ smb_share_state }}.yml"

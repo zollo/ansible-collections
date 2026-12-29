@@ -1,0 +1,123 @@
+---
+- name: Test the role
+  vars:
+    wsus_content_path: C:\WSUS
+    wsus_computer_groups: [Servers, Clients]
+    wsus_languages: [en, de]
+    wsus_classifications: [Critical Updates, Security Updates]
+    wsus_products: [Windows Server 2019]
+    wsus_email:
+      smtp_host: smtp.example.com
+      sender_name: WSUS
+      sender_address: wsus@example.com
+    wsus_approval_rules:
+      - name: Servers
+        classifications: [Security Updates]
+        products: [Windows Server 2019]
+        groups: [Servers]
+      - name: Everything
+        classifications: [Critical Updates]
+        enabled: false
+  block:
+    - name: Install WSUS
+      ansible.builtin.include_role:
+        name: zollo.windows.wsus
+
+    - name: Read the settings
+      ansible.windows.win_powershell: &read
+        script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/read.ps1') }}"
+        error_action: stop
+        depth: 3
+      register: first
+
+    - name: Run the role again
+      ansible.builtin.include_role:
+        name: zollo.windows.wsus
+
+    - name: Read the settings after the second run
+      ansible.windows.win_powershell: *read
+      register: second
+
+    - name: Remove a rule and change the products
+      ansible.builtin.include_role:
+        name: zollo.windows.wsus
+      vars:
+        wsus_products: [Windows Server 2016, Windows Server 2019]
+        wsus_approval_rules:
+          - {name: Everything, state: absent}
+
+    - name: Read the changed settings
+      ansible.windows.win_powershell: *read
+      register: changed
+
+    - name: Select a product that does not exist
+      block:
+        - name: Run the role with the product
+          ansible.builtin.include_role:
+            name: zollo.windows.wsus
+          vars:
+            wsus_products: [Missing product]
+      rescue:
+        - name: Note the failure
+          ansible.builtin.set_fact:
+            unknown: "{{ ansible_failed_result.error[0].output }}"
+
+    - name: Turn the server into a replica in check mode
+      ansible.builtin.include_role:
+        name: zollo.windows.wsus
+        apply:
+          check_mode: true
+      vars: &replica
+        wsus_upstream_server: wsus01.example.com
+        wsus_replica: true
+
+    - name: Read the settings after check mode
+      ansible.windows.win_powershell: *read
+      register: checked
+
+    - name: Turn the server into a replica
+      ansible.builtin.include_role:
+        name: zollo.windows.wsus
+      vars: *replica
+
+    - name: Read the settings of the replica
+      ansible.windows.win_powershell: *read
+      register: replica
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - first.result.source == 'Microsoft'
+          - first.result.languages == ['de', 'en']
+          - first.result.targeting == 'Client'
+          - first.result.schedule == 'True 02:00:00 2'
+          - "['Clients', 'Servers'] is subset(first.result.groups)"
+          - first.result.email == 'smtp.example.com WSUS wsus@example.com'
+          - first.result.queue == 2000
+          - first.result.classifications == ['Critical Updates', 'Security Updates']
+          - first.result.products == ['Windows Server 2019']
+          - "'Servers | True | Security Updates | Windows Server 2019 | Servers' in first.result.rules"
+          - "'Everything | False | Critical Updates |  | All Computers' in first.result.rules"
+          - second.result == first.result
+          - changed.result.products == ['Windows Server 2016', 'Windows Server 2019']
+          - changed.result.rules | select('match', 'Everything') | length == 0
+          - changed.result.rules | select('match', 'Servers') | length == 1
+          - "'does not know these products: Missing product' in unknown"
+          - checked.result == changed.result
+          - replica.result.source == 'wsus01.example.com 8530 True'
+  always:
+    - name: Remove WSUS
+      ansible.windows.win_feature:
+        name: [UpdateServices, UpdateServices-WidDB]
+        state: absent
+      register: removal
+
+    - name: Restart to complete the removal
+      ansible.windows.win_reboot:
+      when: removal.reboot_required
+
+    - name: Remove the database and the content
+      ansible.windows.win_file:
+        path: "{{ item }}"
+        state: absent
+      loop: ['C:\WSUS', 'C:\Windows\WID\Data\SUSDB.mdf', 'C:\Windows\WID\Data\SUSDB_log.ldf']

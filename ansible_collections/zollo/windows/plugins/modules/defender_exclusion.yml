@@ -1,0 +1,66 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: defender_exclusion
+  short_description: Manage exclusions of Microsoft Defender Antivirus
+  version_added: 1.0.0
+  description:
+    - Add and remove the files, processes, extensions and addresses that Microsoft Defender Antivirus does not scan.
+    - The module fails when Defender ignores the change, which happens with Group Policy and tamper protection.
+  requirements:
+    - Microsoft Defender Antivirus
+  options:
+    type:
+      description:
+        - What O(values) contains.
+        - V(path) is a file or a folder, and V(process) excludes the files that a process opens.
+      type: str
+      choices: [extension, ip_address, path, process]
+      default: path
+    values:
+      description:
+        - The exclusions. An empty list with O(state=pure) removes every exclusion of the type.
+      type: list
+      elements: str
+      required: true
+    state:
+      description:
+        - V(present) adds the exclusions, and V(absent) removes them.
+        - V(pure) also removes the exclusions of this type that are not in O(values).
+      type: str
+      choices: [absent, present, pure]
+      default: present
+  author:
+    - David Baumann (@daBONDi)
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: full
+    platform:
+      platforms: windows
+
+EXAMPLES: |
+  - name: Do not scan the database files
+    zollo.windows.defender_exclusion:
+      values: ['D:\Data', 'E:\Logs']
+
+  - name: Allow one excluded process and no other
+    zollo.windows.defender_exclusion:
+      type: process
+      values: ['C:\Program Files\Backup\agent.exe']
+      state: pure
+
+RETURN:
+  exclusions:
+    description: The exclusions of the type. In check mode, the ones that there would be.
+    type: list
+    elements: str
+    returned: success
+    sample: ['D:\Data', 'E:\Logs']

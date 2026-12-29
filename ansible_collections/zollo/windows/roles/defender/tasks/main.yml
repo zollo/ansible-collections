@@ -1,0 +1,16 @@
+---
+- name: Install or remove Microsoft Defender Antivirus
+  ansible.windows.win_feature:
+    name: Windows-Defender
+    state: "{{ defender_state }}"
+  register: __defender_feature
+
+- name: Restart to complete the change
+  ansible.windows.win_reboot:
+  when: __defender_feature.reboot_required
+
+- name: Configure Microsoft Defender Antivirus
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/configure.yml"
+  when:
+    - defender_state == 'present'
+    - not (ansible_check_mode and __defender_feature is changed)

@@ -1,0 +1,84 @@
+---
+- name: Test the role
+  vars:
+    active_directory_site_name: London
+    active_directory_site_description: Branch office
+    active_directory_site_link_to: Default-First-Site-Name
+    active_directory_site_subnets:
+      - name: 192.0.2.0/24
+        description: Servers
+        location: Rack 1
+      - name: 172.16.4.0/22
+      - name: 198.51.100.0/24
+        reverse_zone: false
+      - name: 2001:db8::/64
+  block:
+    - name: Create the site
+      ansible.builtin.include_role:
+        name: zollo.windows.active_directory_site
+
+    - name: Read the site
+      ansible.windows.win_powershell: &read
+        script: |
+          $Ansible.Changed = $false
+          $link = Get-ADReplicationSiteLink -Identity Default-First-Site-Name-London -Properties options, uSNChanged
+          $subnets = Get-ADReplicationSubnet -Filter * -Properties Location, uSNChanged |
+              Where-Object Site -Like 'CN=London,*' | Sort-Object Name
+          $Ansible.Result = @{
+              description = (Get-ADReplicationSite -Identity London -Properties Description).Description
+              cost = $link.Cost
+              interval = $link.ReplicationFrequencyInMinutes
+              options = $link.options
+              sites = @($link.SitesIncluded | ForEach-Object { ($_ -split ',')[0] } | Sort-Object)
+              subnets = @($subnets.Name)
+              location = ($subnets | Where-Object Name -EQ 192.0.2.0/24).Location
+              zones = @(
+                  Get-DnsServerZone | Where-Object { $_.IsReverseLookupZone -and -not $_.IsAutoCreated } |
+                      ForEach-Object ZoneName | Sort-Object
+              )
+              versions = @($link.uSNChanged) + @($subnets.uSNChanged)
+          }
+      register: first
+
+    - name: Create the site again
+      ansible.builtin.include_role:
+        name: zollo.windows.active_directory_site
+
+    - name: Read the site after the second run
+      ansible.windows.win_powershell: *read
+      register: second
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - first.result.description == 'Branch office'
+          - first.result.cost == 100
+          - first.result.interval == 15
+          - first.result.options == 1
+          - first.result.sites == ['CN=Default-First-Site-Name', 'CN=London']
+          - first.result.subnets | sort == active_directory_site_subnets | map(attribute='name') | sort
+          - first.result.location == 'Rack 1'
+          - first.result.zones == ['16.172.in-addr.arpa', '2.0.192.in-addr.arpa']
+          - second.result == first.result
+  always:
+    - name: Remove the zones
+      ansible.windows.win_dns_zone:
+        name: "{{ item }}"
+        state: absent
+      loop: [16.172.in-addr.arpa, 2.0.192.in-addr.arpa]
+
+    - name: Remove the site link
+      microsoft.ad.site_link:
+        name: Default-First-Site-Name-London
+        state: absent
+
+    - name: Remove the subnets
+      microsoft.ad.site_subnet:
+        name: "{{ item.name }}"
+        state: absent
+      loop: "{{ active_directory_site_subnets }}"
+
+    - name: Remove the site
+      microsoft.ad.site:
+        name: London
+        state: absent

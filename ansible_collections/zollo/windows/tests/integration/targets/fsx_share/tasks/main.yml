@@ -1,0 +1,149 @@
+---
+# Stands in for a file system of Amazon FSx: an endpoint with the same name, whose commands call the SMB commands
+# of Windows. It runs after domain_controller_info, because the accounts are in the domain.
+- name: Test the module
+  vars:
+    fsx_connection: &connection
+      endpoint: "{{ hostname.output[0] }}"
+      username: ANSIBLE\{{ ansible_user }}
+      password: "{{ ansible_password }}"
+  block:
+    - name: Create the endpoint
+      ansible.windows.win_copy:
+        src: endpoint.ps1
+        dest: C:\Windows\Temp\fsx_endpoint.ps1
+
+    # This restarts WinRM, which hangs when a process of WinRM itself does it. So run it with async.
+    - name: Register the endpoint
+      ansible.windows.win_powershell:
+        script: |
+          $endpoint = @{
+              Name = 'FSxRemoteAdmin'
+              StartupScript = 'C:\Windows\Temp\fsx_endpoint.ps1'
+              Force = $true
+          }
+          $null = Register-PSSessionConfiguration @endpoint
+          $null = New-Item -Path C:\fsx, C:\other -ItemType Directory -Force
+      async: 300
+      poll: 10
+
+    - name: Read the name of the server
+      ansible.windows.win_powershell:
+        script: |
+          $Ansible.Changed = $false
+          $env:COMPUTERNAME
+      register: hostname
+
+    - name: Create a share without its folder
+      zollo.windows.fsx_share:
+        name: fsx
+        <<: *connection
+      register: incomplete
+      failed_when: "'To create it, set: path' not in incomplete.msg"
+
+    - name: Create the share in check mode
+      zollo.windows.fsx_share: &create
+        name: fsx
+        path: C:\fsx
+        description: Integration test
+        full_access: [ANSIBLE\Domain Admins]
+        change_access: [Authenticated Users]
+        folder_enumeration_mode: AccessBased
+        caching_mode: None
+        encrypt: true
+        <<: *connection
+      check_mode: true
+      register: create_check
+
+    - name: Create the share
+      zollo.windows.fsx_share: *create
+      register: create
+
+    - name: Create the share again
+      zollo.windows.fsx_share: *create
+      register: create_again
+
+    - name: Read the share
+      ansible.windows.win_powershell: &read
+        script: |
+          $Ansible.Changed = $false
+          $share = Get-SmbShare -Name fsx
+          'Path', 'Description', 'FolderEnumerationMode', 'CachingMode', 'EncryptData', 'ConcurrentUserLimit' |
+              ForEach-Object -Begin { $text = @() } -Process { $text += [String]$share.$_ } -End { $text -join ' ' }
+          Get-SmbShareAccess -Name fsx |
+              ForEach-Object { "$($_.AccountName) $($_.AccessControlType) $($_.AccessRight)" } | Sort-Object
+      register: created
+
+    - name: Change the share in check mode
+      zollo.windows.fsx_share: &change
+        name: fsx
+        description: ""
+        change_access: []
+        read_access: [Authenticated Users]
+        no_access: [ANSIBLE\Domain Guests]
+        caching_mode: Manual
+        encrypt: false
+        concurrent_user_limit: 5
+        <<: *connection
+      check_mode: true
+      register: change_check
+
+    - name: Change the share
+      zollo.windows.fsx_share: *change
+      register: change
+
+    - name: Change the share again
+      zollo.windows.fsx_share: *change
+      register: change_again
+
+    - name: Read the changed share
+      ansible.windows.win_powershell: *read
+      register: changed
+
+    - name: Change the folder
+      zollo.windows.fsx_share:
+        name: fsx
+        path: C:\other
+        <<: *connection
+      register: moved
+      failed_when: "'which cannot change' not in moved.msg"
+
+    - name: Remove the share
+      zollo.windows.fsx_share: &remove
+        name: fsx
+        state: absent
+        <<: *connection
+      register: remove
+
+    - name: Remove the share again
+      zollo.windows.fsx_share: *remove
+      register: remove_again
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - create_check is changed
+          - create is changed
+          - create_again is not changed
+          - created.output[0] == 'C:\\fsx Integration test AccessBased None True 0'
+          - >-
+            created.output[1:] == ['ANSIBLE\\Domain Admins Allow Full',
+            'NT AUTHORITY\\Authenticated Users Allow Change']
+          - change_check is changed
+          - change is changed
+          - change_again is not changed
+          - changed.output[0] == 'C:\\fsx  AccessBased Manual False 5'
+          - >-
+            changed.output[1:] == ['ANSIBLE\\Domain Admins Allow Full', 'ANSIBLE\\Domain Guests Deny Full',
+            'NT AUTHORITY\\Authenticated Users Allow Read']
+          - remove is changed
+          - remove_again is not changed
+  always:
+    - name: Remove the endpoint, the share and the folders
+      ansible.windows.win_powershell:
+        script: |
+          Unregister-PSSessionConfiguration -Name FSxRemoteAdmin -Force -ErrorAction SilentlyContinue
+          Get-SmbShare -Name fsx -ErrorAction SilentlyContinue | Remove-SmbShare -Force
+          Remove-Item -Path C:\fsx, C:\other, C:\Windows\Temp\fsx_endpoint.ps1 -ErrorAction SilentlyContinue
+      async: 300
+      poll: 10

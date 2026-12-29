@@ -1,0 +1,120 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: group_policy_object
+  short_description: Manage Group Policy Objects
+  version_added: 1.0.0
+  description:
+    - Create, change and remove Group Policy Objects, with their registry values.
+    - Options that you leave out keep their value. The module does not remove registry values that you do not list.
+  requirements:
+    - The C(GroupPolicy) PowerShell module, which is part of the Group Policy Management feature (C(GPMC))
+    - An account that can manage Group Policy in the domain. Over WinRM, that needs a connection that can pass on
+      its credentials, unless the module runs on a domain controller
+  options:
+    name:
+      description:
+        - The display name of the Group Policy Object. The module fails when more than one has it.
+      type: str
+      required: true
+    description:
+      description:
+        - The comment of the Group Policy Object. An empty string removes it.
+      type: str
+    status:
+      description:
+        - Which settings apply. A new Group Policy Object has V(all_enabled).
+      type: str
+      choices: [all_disabled, all_enabled, computer_disabled, user_disabled]
+    registry_values:
+      description:
+        - The registry values that the Group Policy Object sets on its clients.
+      type: list
+      elements: dict
+      suboptions:
+        key:
+          description:
+            - The registry key. It starts with V(HKLM) for the computer settings or with V(HKCU) for the user settings.
+          type: str
+          required: true
+        value_name:
+          description:
+            - The name of the value.
+          type: str
+          required: true
+        type:
+          description:
+            - The type of the value. Required when O(registry_values[].state=present).
+          type: str
+          choices: [binary, dword, expandstring, multistring, qword, string]
+        value:
+          description:
+            - The data of the value. Required when O(registry_values[].state=present).
+            - V(multistring) takes a list. V(binary) takes a list of numbers, or a string with hexadecimal bytes such as
+              V(01,ff).
+          type: raw
+        state:
+          description:
+            - Whether the Group Policy Object sets the value.
+          type: str
+          choices: [absent, present]
+          default: present
+    state:
+      description:
+        - V(absent) removes the Group Policy Object with its links in the domain.
+      type: str
+      choices: [absent, present]
+      default: present
+
+    domain:
+      description:
+        - The DNS name of the domain. The default is the domain of the account that runs the module.
+      type: str
+    domain_server:
+      description:
+        - The domain controller to use. The default is the one with the PDC emulator role.
+      type: str
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: full
+    platform:
+      platforms: windows
+  seealso:
+    - module: microsoft.ad.gpo
+    - module: zollo.windows.group_policy_inheritance
+
+EXAMPLES: |
+  - name: Point the clients to a WSUS server
+    zollo.windows.group_policy_object:
+      name: Windows Update
+      status: user_disabled
+      registry_values:
+        - key: HKLM\Software\Policies\Microsoft\Windows\WindowsUpdate
+          value_name: WUServer
+          type: string
+          value: http://wsus.example.com:8530
+        - key: HKLM\Software\Policies\Microsoft\Windows\WindowsUpdate\AU
+          value_name: UseWUServer
+          type: dword
+          value: 1
+
+  - name: Link it to an organizational unit
+    microsoft.ad.gpo:
+      name: Windows Update
+      target: OU=Servers,DC=example,DC=com
+
+RETURN:
+  guid:
+    description: The GUID of the Group Policy Object.
+    type: str
+    returned: when it exists
+    sample: 31b2f340-016d-11d2-945f-00c04fb984f9

@@ -1,0 +1,26 @@
+---
+- name: Install the file server
+  ansible.windows.win_feature:
+    name: FS-FileServer
+  register: __file_server_cluster_feature
+
+- name: Restart to complete the installation
+  ansible.windows.win_reboot:
+  when: __file_server_cluster_feature.reboot_required
+
+- name: Add the file server and its shares to the cluster
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/configure.ps1') }}"
+    parameters:
+      Name: "{{ file_server_cluster_name }}"
+      Disk: "{{ file_server_cluster_disk }}"
+      Addresses: "{{ file_server_cluster_addresses }}"
+      Shares: "{{ file_server_cluster_shares }}"
+    error_action: stop
+    depth: 4
+  run_once: true
+  become: true
+  become_method: ansible.builtin.runas
+  become_user: "{{ file_server_cluster_username }}"
+  vars:
+    ansible_become_password: "{{ file_server_cluster_password }}"
