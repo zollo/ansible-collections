@@ -1,0 +1,58 @@
+---
+- name: Test the module
+  module_defaults:
+    group/zollo.mssql.mssql:
+      trust_certificate: true
+  block:
+    - name: Write two backups to one file
+      zollo.mssql.query:
+        query: |
+          BACKUP DATABASE @database TO DISK = 'test.bak' WITH INIT, CHECKSUM, COMPRESSION, NAME = 'first';
+          BACKUP LOG @database TO DISK = 'test.bak' WITH NOINIT;
+        parameters:
+          database: "Test's ]db"
+
+    - name: Read the file from the default folder
+      zollo.mssql.backup_info:
+        path: test.bak
+      register: relative
+
+    - name: Read the file with its full path
+      zollo.mssql.backup_info:
+        path: "{{ relative.path }}"
+      register: absolute
+
+    - name: Check the backups
+      ansible.builtin.assert:
+        that:
+          - relative is not changed
+          - relative.path is search('Backup.test.bak$')
+          - absolute.backups | length == 2
+          - full.type == 'full'
+          - full.name == 'first'
+          - full.database == "Test's ]db"
+          - full.recovery_model == 'full'
+          - full.checksums
+          - not full.damaged
+          - not full.encrypted
+          - full.size_mb > full.compressed_size_mb
+          - 0 <= full.age_hours < 1
+          - full.first_lsn is match('^\d+$')
+          - full.files | map(attribute='name') == ['test_data', 'test_log']
+          - full.files | map(attribute='type') == ['data', 'log']
+          - full.files[0].path == 'C:\\Media\\test.mdf'
+          - absolute.backups[1].type == 'log'
+          - absolute.backups[1].position == 2
+      vars:
+        full: "{{ absolute.backups[0] }}"
+
+    - name: Read a file that does not exist
+      zollo.mssql.backup_info:
+        path: nowhere.bak
+      register: missing
+      failed_when: "'Failed to read the backup' not in missing.msg"
+  always:
+    - name: Remove the file
+      ansible.windows.win_file:
+        path: "{{ relative.path }}"
+        state: absent

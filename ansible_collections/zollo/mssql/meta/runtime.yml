@@ -1,0 +1,18 @@
+---
+# The oldest ansible-core release that this repository tests.
+requires_ansible: ">=2.20.0"
+action_groups:
+  mssql:
+    - agent_job
+    - agent_job_info
+    - availability_group_info
+    - availability_group_sync
+    - backup_info
+    - database_info
+    - database_snapshot
+    - database_snapshot_info
+    - instance_info
+    - log_shipping
+    - query
+    - session
+    - session_info

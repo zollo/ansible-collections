@@ -1,0 +1,209 @@
+---
+- name: Test the module
+  module_defaults:
+    group/zollo.mssql.mssql:
+      trust_certificate: true
+  block:
+    - name: Create the test jobs
+      zollo.mssql.query:
+        query: |
+          USE msdb;
+          DECLARE @name sysname;
+          DECLARE names CURSOR LOCAL FOR SELECT name FROM sysjobs WHERE name LIKE 'zollo %';
+          OPEN names; FETCH NEXT FROM names INTO @name;
+          WHILE @@FETCH_STATUS = 0
+          BEGIN
+              EXEC sp_delete_job @job_name = @name; FETCH NEXT FROM names INTO @name;
+          END;
+          DECLARE @jobs TABLE (name sysname, command nvarchar(max), db sysname);
+          INSERT INTO @jobs VALUES ('zollo good', 'SELECT 1', 'Test''s ]db'),
+              ('zollo bad', 'RAISERROR(''no'', 16, 1)', 'master'),
+              ('zollo slow', 'WAITFOR DELAY ''00:05:00''', 'master');
+          DECLARE @command nvarchar(max), @db sysname;
+          DECLARE jobs CURSOR LOCAL FOR SELECT name, command, db FROM @jobs;
+          OPEN jobs; FETCH NEXT FROM jobs INTO @name, @command, @db;
+          WHILE @@FETCH_STATUS = 0
+          BEGIN
+              EXEC sp_add_job @job_name = @name, @owner_login_name = 'sa';
+              EXEC sp_add_jobstep @job_name = @name, @step_name = 'only', @command = @command, @database_name = @db;
+              EXEC sp_add_jobserver @job_name = @name;
+              FETCH NEXT FROM jobs INTO @name, @command, @db;
+          END;
+
+    - name: Get the jobs by pattern
+      zollo.mssql.agent_job_info:
+        name: ["zollo *"]
+      register: by_name
+
+    - name: Get the jobs of the database with their scripts
+      zollo.mssql.agent_job_info:
+        database: "Test's ]db"
+        script: true
+      register: by_database
+
+    - name: Get the jobs in other categories
+      zollo.mssql.agent_job_info:
+        name: ["zollo *"]
+        exclude_category: ["[Uncategorized (Local)]"]
+      register: by_category
+
+    - name: Check the jobs
+      ansible.builtin.assert:
+        that:
+          - by_name is not changed
+          - by_name.jobs | map(attribute='name') == ['zollo bad', 'zollo good', 'zollo slow']
+          - by_name.jobs[1].last_outcome is none
+          - by_name.jobs[1].owner == 'sa'
+          - "'script' not in by_name.jobs[1]"
+          - "'last_history_id' not in by_name.jobs[1]"
+          - by_database.jobs | map(attribute='name') == ['zollo good']
+          - by_database.jobs[0].databases == ["Test's ]db"]
+          - by_database.jobs[0].script is search('sp_add_job ')
+          - by_category.jobs == []
+
+    - name: Run a job and wait for it
+      zollo.mssql.agent_job:
+        name: zollo good
+        state: started
+        wait: true
+        timeout: 60
+      register: good
+
+    - name: Run a job that fails
+      zollo.mssql.agent_job:
+        name: zollo bad
+        state: started
+        wait: true
+        timeout: 60
+      register: bad
+      failed_when: "'outcome failed' not in bad.msg"
+
+    - name: Start a job in check mode
+      zollo.mssql.agent_job:
+        name: zollo slow
+        state: started
+      check_mode: true
+      register: start_check
+
+    - name: Start the job
+      zollo.mssql.agent_job:
+        name: zollo slow
+        state: started
+      register: start
+
+    - name: Wait until it runs
+      zollo.mssql.agent_job_info:
+        name: [zollo slow]
+      register: running
+      until: running.jobs[0].running
+      retries: 20
+      delay: 1
+
+    - name: Start the job again
+      zollo.mssql.agent_job:
+        name: zollo slow
+        state: started
+      register: start_again
+
+    - name: Run into the time limit
+      zollo.mssql.agent_job:
+        name: zollo slow
+        state: started
+        wait: true
+        timeout: 2
+      register: too_slow
+      failed_when: "'did not finish within 2 seconds' not in too_slow.msg"
+
+    - name: Stop and disable the job
+      zollo.mssql.agent_job: &stop
+        name: zollo slow
+        state: stopped
+        enabled: false
+      register: stop
+
+    - name: Stop and disable the job again
+      zollo.mssql.agent_job: *stop
+      register: stop_again
+
+    - name: Get the disabled jobs
+      zollo.mssql.agent_job_info:
+        name: ["zollo *"]
+        enabled: false
+      register: disabled
+
+    - name: Check the runs
+      ansible.builtin.assert:
+        that:
+          - good is changed
+          - good.job.last_outcome == 'succeeded'
+          - not good.job.running
+          - start_check is changed
+          - start is changed
+          - start_again is not changed
+          - stop is changed
+          - not stop.job.running
+          - not stop.job.enabled
+          - stop.job.last_outcome == 'canceled'
+          - stop_again is not changed
+          - disabled.jobs | map(attribute='name') == ['zollo slow']
+
+    - name: Change the owner in check mode
+      zollo.mssql.agent_job: &owner
+        name: zollo good
+        owner: NT AUTHORITY\SYSTEM
+      check_mode: true
+      diff: true
+      register: owner_check
+
+    - name: Change the owner
+      zollo.mssql.agent_job: *owner
+      register: owner
+
+    - name: Change the owner again
+      zollo.mssql.agent_job: *owner
+      register: owner_again
+
+    - name: Remove a job in check mode
+      zollo.mssql.agent_job:
+        name: zollo good
+        state: absent
+      check_mode: true
+      register: remove_check
+
+    - name: Remove the job
+      zollo.mssql.agent_job:
+        name: zollo good
+        state: absent
+      register: remove
+
+    - name: Remove the job again
+      zollo.mssql.agent_job:
+        name: zollo good
+        state: absent
+      register: remove_again
+
+    - name: Check the changes
+      ansible.builtin.assert:
+        that:
+          - owner_check is changed
+          - owner_check.diff.before.owner == 'sa'
+          - owner_check.diff.after.owner == 'NT AUTHORITY\\SYSTEM'
+          - owner is changed
+          - owner.job.owner == 'NT AUTHORITY\\SYSTEM'
+          - owner_again is not changed
+          - remove_check is changed
+          - remove is changed
+          - remove_again is not changed
+
+    - name: Change a job that does not exist
+      zollo.mssql.agent_job:
+        name: zollo good
+        enabled: true
+      register: missing
+      failed_when: "'There is no job' not in missing.msg"
+  always:
+    - name: Remove the other jobs
+      zollo.mssql.agent_job:
+        name: "{{ item }}"
+        state: absent
+      loop: [zollo bad, zollo slow]

@@ -1,0 +1,52 @@
+---
+# setup_mssql has installed the first instance, so this installs another one, and removes it again.
+- name: Test the role
+  vars:
+    mssql_server_source_path: C:\Media\setup
+    mssql_server_instance_name: THIRD
+    mssql_server_tcp_port: 1633
+    mssql_server_data_path: C:\Third\Data
+    mssql_server_log_path: C:\Third\Log
+    mssql_server_tempdb_path: C:\Third\TempDB
+    mssql_server_setup_options:
+      SqlTempdbFileCount: 2
+  block:
+    - name: Install the instance
+      ansible.builtin.include_role:
+        name: zollo.mssql.mssql_server
+
+    - name: Get the instance
+      zollo.mssql.instance_info:
+        sql_instance: localhost,1633
+        trust_certificate: true
+      register: third
+
+    - name: Count the files of tempdb
+      zollo.mssql.query:
+        sql_instance: localhost\THIRD
+        trust_certificate: true
+        query: SELECT physical_name FROM tempdb.sys.database_files WHERE type = 0
+        read_only: true
+      register: tempdb
+
+    - name: Check the instance
+      ansible.builtin.assert:
+        that:
+          - third.instance.instance_name == 'THIRD'
+          - third.instance.data_path is match('C:.Third.Data')
+          - third.instance.log_path is match('C:.Third.Log')
+          - third.instance.windows_authentication_only
+          - tempdb.results[0] | length == 2
+          - tempdb.results[0][0].physical_name is match('C:.Third.TempDB')
+  always:
+    - name: Remove the instance
+      ansible.builtin.include_role:
+        name: zollo.mssql.mssql_server
+      vars:
+        mssql_server_state: absent
+
+    - name: Look for the service
+      ansible.windows.win_service_info:
+        name: MSSQL$THIRD
+      register: service
+      failed_when: service.exists

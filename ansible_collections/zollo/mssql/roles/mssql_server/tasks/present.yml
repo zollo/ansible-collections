@@ -1,0 +1,80 @@
+---
+- name: present | Check that the installation media are set
+  ansible.builtin.assert:
+    that: mssql_server_source_path is defined
+    fail_msg: Set mssql_server_source_path to install SQL Server
+    quiet: true
+
+- name: present | Install the PowerShell modules
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/install_modules.ps1') }}"
+    parameters:
+      Modules: "{{ mssql_server_powershell_modules }}"
+    error_action: stop
+  when: mssql_server_powershell_modules | length > 0
+
+# Setup creates the other folders, but it only gives the service access to this one when it exists.
+- name: present | Create the folder for tempdb
+  ansible.windows.win_file:
+    path: "{{ mssql_server_tempdb_path }}"
+    state: directory
+  when: mssql_server_tempdb_path is defined
+
+- name: present | Let the service account lock pages in memory and initialize files instantly
+  ansible.windows.win_user_right:
+    name: "{{ item }}"
+    users: ["{{ mssql_server_service_account }}"]
+    action: add
+  loop: [SeLockMemoryPrivilege, SeManageVolumePrivilege]
+  when: mssql_server_service_account is defined
+
+- name: present | Install SQL Server
+  ansible.windows.win_dsc: "{{ __mssql_server_setup | combine(mssql_server_setup_options) }}"
+  vars:
+    # A password that is not set stays out, because the resource reads null as an empty value.
+    __mssql_server_setup:
+      resource_name: SqlSetup
+      SourcePath: "{{ mssql_server_source_path }}"
+      InstanceName: "{{ mssql_server_instance_name }}"
+      Features: "{{ mssql_server_features | join(',') }}"
+      SQLCollation: "{{ mssql_server_collation }}"
+      SQLSysAdminAccounts: "{{ mssql_server_sysadmins }}"
+      SecurityMode: "{{ 'SQL' if mssql_server_sa_password is defined else omit }}"
+      SAPwd_username: "{{ 'sa' if mssql_server_sa_password is defined else omit }}"
+      SAPwd_password: "{{ mssql_server_sa_password | default(omit) }}"
+      SQLSvcAccount_username: "{{ mssql_server_service_account | default(omit) }}"
+      SQLSvcAccount_password: "{{ __mssql_server_password }}"
+      AgtSvcAccount_username: "{{ mssql_server_service_account | default(omit) }}"
+      AgtSvcAccount_password: "{{ __mssql_server_password }}"
+      AgtSvcStartupType: Automatic
+      SQLUserDBDir: "{{ mssql_server_data_path | default(omit) }}"
+      SQLUserDBLogDir: "{{ mssql_server_log_path | default(omit) }}"
+      SQLBackupDir: "{{ mssql_server_backup_path | default(omit) }}"
+      SQLTempDBDir: "{{ mssql_server_tempdb_path | default(omit) }}"
+      UpdateEnabled: "{{ mssql_server_update_path is defined }}"
+      UpdateSource: "{{ mssql_server_update_path | default(omit) }}"
+      TcpEnabled: true
+      SuppressReboot: true
+    __mssql_server_password: >-
+      {{ mssql_server_service_password | default('') if mssql_server_service_account is defined else omit }}
+  register: __mssql_server_install
+
+- name: present | Restart to complete the installation
+  ansible.windows.win_reboot:
+    reboot_timeout: "{{ mssql_server_reboot_timeout }}"
+  when: __mssql_server_install.reboot_required | default(false)
+
+- name: present | Set the TCP port
+  ansible.windows.win_dsc:
+    resource_name: SqlProtocolTcpIp
+    InstanceName: "{{ mssql_server_instance_name }}"
+    IpAddressGroup: IPAll
+    TcpPort: "{{ mssql_server_tcp_port }}"
+
+- name: present | Start SQL Server and SQL Server Agent
+  ansible.windows.win_service:
+    name: "{{ item }}"
+    state: started
+  loop:
+    - "{{ __mssql_server_service }}"
+    - "{{ __mssql_server_agent_service }}"

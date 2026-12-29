@@ -1,0 +1,70 @@
+---
+# The modules of lowlydba.sqlserver have no option for this, and read it from the settings of dbatools.
+- name: instance | Trust the certificate of SQL Server
+  ansible.windows.win_powershell:
+    script: |
+      [CmdletBinding(SupportsShouldProcess)]
+      Param ()
+      $ErrorActionPreference = 'Stop'
+      Import-Module -Name dbatools
+      $Ansible.Changed = -not (Get-DbatoolsConfigValue -FullName sql.connection.trustcert)
+      if ($Ansible.Changed -and $PSCmdlet.ShouldProcess('sql.connection.trustcert', 'Set')) {
+          $null = Set-DbatoolsConfig -FullName sql.connection.trustcert -Value $true
+          Register-DbatoolsConfig -FullName sql.connection.trustcert
+      }
+  when: mssql_config_trust_certificate
+
+- name: instance | Get the ID of the instance
+  ansible.windows.win_reg_stat:
+    path: "{{ __mssql_config_registry }}\\Instance Names\\SQL"
+    name: "{{ mssql_config_instance_name }}"
+  register: __mssql_config_id
+  failed_when: not __mssql_config_id.exists
+
+- name: instance | Set the number of error logs to keep
+  ansible.windows.win_regedit:
+    path: "{{ __mssql_config_registry }}\\{{ __mssql_config_id.value }}\\MSSQLServer"
+    name: NumErrorLogs
+    data: "{{ mssql_config_error_log_count }}"
+    type: dword
+
+- name: instance | Set whether SQL Server sends usage data and errors to Microsoft
+  ansible.windows.win_regedit:
+    path: "{{ __mssql_config_registry }}\\{{ __mssql_config_id.value }}\\CPE"
+    name: "{{ item }}"
+    data: "{{ mssql_config_telemetry | int }}"
+    type: dword
+  loop: [CustomerFeedback, EnableErrorReporting]
+
+- name: instance | Set the trace flags
+  ansible.windows.win_dsc:
+    resource_name: SqlTraceFlag
+    InstanceName: "{{ mssql_config_instance_name }}"
+    TraceFlags: "{{ mssql_config_trace_flags }}"
+    RestartService: "{{ mssql_config_restart }}"
+  when: mssql_config_trace_flags is defined
+
+- name: instance | Get the memory of the server
+  zollo.mssql.instance_info:
+    sql_instance: "{{ __mssql_config_instance }}"
+    sql_username: "{{ mssql_config_sql_username | default(omit) }}"
+    sql_password: "{{ mssql_config_sql_password | default(omit) }}"
+    trust_certificate: "{{ mssql_config_trust_certificate }}"
+  register: __mssql_config_info
+  when: mssql_config_max_memory_percent is defined
+
+- name: instance | Set the settings of sp_configure
+  lowlydba.sqlserver.sp_configure:
+    sql_instance: "{{ __mssql_config_instance }}"
+    sql_username: "{{ mssql_config_sql_username | default(omit) }}"
+    sql_password: "{{ mssql_config_sql_password | default(omit) }}"
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+  loop: "{{ __mssql_config_memory | combine(mssql_config_settings) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  vars:
+    __mssql_config_memory: >-
+      {{ {} if mssql_config_max_memory_percent is not defined
+         else {'MaxServerMemory':
+               (__mssql_config_info.instance.memory_mb * mssql_config_max_memory_percent / 100) | int} }}

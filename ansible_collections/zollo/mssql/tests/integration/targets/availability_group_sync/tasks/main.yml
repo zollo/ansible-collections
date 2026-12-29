@@ -1,0 +1,221 @@
+---
+# A group without a cluster, between the Windows server and a SQL Server on Linux.
+- name: Test the modules
+  module_defaults:
+    group/zollo.mssql.mssql:
+      trust_certificate: true
+  vars:
+    replica: &replica
+      sql_instance: replica
+      sql_username: sa
+      sql_password: "{{ ansible_password }}"
+    drop: |
+      IF EXISTS (SELECT * FROM sys.availability_groups WHERE name = 'AG1') DROP AVAILABILITY GROUP AG1;
+      IF EXISTS (SELECT * FROM sys.endpoints WHERE name = 'ag') DROP ENDPOINT ag;
+      IF CERT_ID('ag') IS NOT NULL DROP CERTIFICATE ag;
+      IF EXISTS (SELECT * FROM sys.symmetric_keys WHERE symmetric_key_id = 101) DROP MASTER KEY;
+      IF SUSER_ID('ag_login') IS NOT NULL DROP LOGIN ag_login;
+      IF SUSER_ID('ag_other') IS NOT NULL DROP LOGIN ag_other;
+      IF EXISTS (SELECT * FROM msdb.dbo.sysjobs WHERE name = 'ag job')
+          EXEC msdb.dbo.sp_delete_job @job_name = 'ag job';
+    endpoint: |
+      CREATE ENDPOINT ag STATE = STARTED AS TCP (LISTENER_PORT = 5022)
+      FOR DATABASE_MIRRORING (ROLE = ALL, AUTHENTICATION = CERTIFICATE ag);
+  block:
+    - name: Let the servers find each other
+      ansible.windows.win_powershell:
+        script: |
+          Param ([String]$Address)
+          $hosts = "$env:SystemRoot\System32\drivers\etc\hosts"
+          $line = "$Address replica"
+          $Ansible.Changed = $line -notin (Get-Content -LiteralPath $hosts)
+          if ($Ansible.Changed) { Add-Content -LiteralPath $hosts -Value $line }
+          if (-not (Get-NetFirewallRule -Name ag -ErrorAction SilentlyContinue)) {
+              $null = New-NetFirewallRule -Name ag -DisplayName ag -Direction Inbound -Protocol TCP -LocalPort 5022
+              $Ansible.Changed = $true
+          }
+        parameters:
+          Address: "{{ replica_address }}"
+
+    - name: Enable availability groups
+      ansible.windows.win_dsc:
+        resource_name: SqlAlwaysOnService
+        InstanceName: MSSQLSERVER
+        Ensure: Present
+
+    - name: Look for groups when there are none
+      zollo.mssql.availability_group_info:
+        name: AG2
+      register: none_info
+
+    - name: Get the name of the server
+      zollo.mssql.instance_info:
+      register: server
+
+    - name: Remove what an earlier run left behind
+      zollo.mssql.query:
+        query: "{{ drop }}"
+
+    - name: Remove it from the replica
+      zollo.mssql.query:
+        <<: *replica
+        query: "{{ drop }}"
+
+    # Both servers use the same certificate, so they need no logins for each other.
+    - name: Create a certificate and the endpoint
+      zollo.mssql.query:
+        query: |
+          CREATE MASTER KEY ENCRYPTION BY PASSWORD = '{{ ansible_password }}';
+          CREATE CERTIFICATE ag WITH SUBJECT = 'ag';
+          {{ endpoint }}
+          SELECT CONVERT(varchar(max), CERTENCODED(CERT_ID('ag')), 1) AS certificate,
+              CONVERT(varchar(max), CERTPRIVATEKEY(CERT_ID('ag'), '{{ ansible_password }}'), 1) AS private_key;
+      register: certificate
+
+    - name: Create them on the replica
+      zollo.mssql.query:
+        <<: *replica
+        query: |
+          CREATE MASTER KEY ENCRYPTION BY PASSWORD = '{{ ansible_password }}';
+          CREATE CERTIFICATE ag FROM BINARY = {{ certificate.results[0][0].certificate }}
+          WITH PRIVATE KEY (BINARY = {{ certificate.results[0][0].private_key }},
+              DECRYPTION BY PASSWORD = '{{ ansible_password }}');
+          {{ endpoint }}
+
+    - name: Create the group with logins and a job
+      zollo.mssql.query:
+        query: |
+          CREATE AVAILABILITY GROUP AG1 WITH (CLUSTER_TYPE = NONE) FOR REPLICA ON
+          N'{{ server.instance.name }}' WITH (ENDPOINT_URL = N'TCP://windows:5022',
+              AVAILABILITY_MODE = ASYNCHRONOUS_COMMIT, FAILOVER_MODE = MANUAL),
+          N'replica' WITH (ENDPOINT_URL = N'TCP://replica:5022',
+              AVAILABILITY_MODE = ASYNCHRONOUS_COMMIT, FAILOVER_MODE = MANUAL);
+          CREATE LOGIN ag_login WITH PASSWORD = '{{ ansible_password }}';
+          ALTER SERVER ROLE dbcreator ADD MEMBER ag_login;
+          CREATE LOGIN ag_other WITH PASSWORD = '{{ ansible_password }}';
+          EXEC msdb.dbo.sp_add_job @job_name = 'ag job', @owner_login_name = 'sa';
+          EXEC msdb.dbo.sp_add_jobserver @job_name = 'ag job';
+
+    - name: Join the replica
+      zollo.mssql.query:
+        <<: *replica
+        query: ALTER AVAILABILITY GROUP AG1 JOIN WITH (CLUSTER_TYPE = NONE)
+
+    - name: Get the group
+      zollo.mssql.availability_group_info:
+        name: AG1
+      register: info
+      until: info.availability_groups[0].replicas | map(attribute='connection') | unique == ['connected']
+      retries: 30
+      delay: 2
+
+    - name: Look for a group that does not exist
+      zollo.mssql.availability_group_info:
+        name: AG2
+      register: missing_info
+
+    - name: Copy one login
+      zollo.mssql.availability_group_sync: &sync
+        name: AG1
+        secondary_username: sa
+        secondary_password: "{{ ansible_password }}"
+        include: [logins]
+        login: [ag_login]
+      register: sync
+
+    - name: Copy the login again
+      zollo.mssql.availability_group_sync: *sync
+      register: sync_again
+
+    - name: Give the login a permission that the replica does not have yet
+      zollo.mssql.query:
+        query: GRANT VIEW SERVER STATE TO ag_login
+
+    - name: Copy the logins with their permissions, as the default does
+      zollo.mssql.availability_group_sync:
+        name: AG1
+        secondary_username: sa
+        secondary_password: "{{ ansible_password }}"
+        exclude_login: [ag_other]
+      register: sync_default
+
+    - name: Copy them again
+      zollo.mssql.availability_group_sync:
+        name: AG1
+        secondary_username: sa
+        secondary_password: "{{ ansible_password }}"
+        exclude_login: [ag_other]
+      register: sync_default_again
+
+    - name: Copy the job
+      zollo.mssql.availability_group_sync:
+        name: AG1
+        secondary_username: sa
+        secondary_password: "{{ ansible_password }}"
+        include: [agent_jobs]
+        job: [ag job]
+        disable_jobs: true
+      register: sync_job
+
+    - name: Run in check mode
+      zollo.mssql.availability_group_sync: *sync
+      check_mode: true
+      register: sync_check
+
+    - name: Get the logins of the replica
+      zollo.mssql.query:
+        <<: *replica
+        query: |
+          SELECT name, IS_SRVROLEMEMBER('dbcreator', name) AS creator FROM sys.server_principals
+          WHERE name LIKE 'ag[_]%'
+        read_only: true
+      register: logins
+
+    - name: Get the job of the replica
+      zollo.mssql.agent_job_info:
+        <<: *replica
+        name: [ag job]
+      register: job
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - none_info.availability_groups == []
+          - info is not changed
+          - group.cluster_type == 'none'
+          - group.primary_replica == server.instance.name
+          - group.databases == []
+          - group.listener is none
+          - group.replicas | map(attribute='role') | sort == ['primary', 'secondary']
+          - (group.replicas | selectattr('role', 'equalto', 'secondary') | first).name == 'replica'
+          - group.replicas[0].availability_mode == 'asynchronous_commit'
+          - missing_info.availability_groups == []
+          - sync is changed
+          - sync.objects | map(attribute='name') == ['ag_login']
+          - sync_again is not changed
+          - "'ag_login' in sync_default.objects | map(attribute='name')"
+          - "'ag_other' not in sync_default.objects | map(attribute='name')"
+          - sync_default is changed
+          - sync_default_again is not changed
+          - sync_job is changed
+          - sync_check is skipped
+          - "logins.results[0] == [{'name': 'ag_login', 'creator': 1}]"
+          - job.jobs | length == 1
+          - not job.jobs[0].enabled
+      vars:
+        group: "{{ info.availability_groups[0] }}"
+
+    - name: Synchronize a group that does not exist
+      zollo.mssql.availability_group_sync:
+        name: AG2
+      register: missing
+      failed_when: "'There is no availability group AG2' not in missing.msg"
+  always:
+    - name: Remove the group and the test objects
+      zollo.mssql.query:
+        query: "{{ drop }}"
+
+    - name: Remove them from the replica
+      zollo.mssql.query:
+        <<: *replica
+        query: "{{ drop }}"

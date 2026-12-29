@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  author: Joe Zollo (@zollo)
+  description: Configure an instance of Microsoft SQL Server
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.20"
+  platforms:
+    - name: Windows
+      versions: [all]
+  galaxy_tags: [windows, database, sqlserver, mssql]
+dependencies: []

@@ -1,0 +1,81 @@
+# Copyright: (c) 2019-2022, VMware, Inc.
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: session_info
+  short_description: Get the sessions in a SQL Server database
+  version_added: 1.0.0
+  description:
+    - Get the user sessions in a database, except the one of the module.
+  options:
+    database:
+      description:
+        - The database.
+      type: str
+      required: true
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+    - zollo.mssql.connection
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.mssql.session
+
+EXAMPLES: |
+  - name: See who uses the database
+    zollo.mssql.session_info:
+      database: Sales
+    register: sales
+
+RETURN:
+  sessions:
+    description: The sessions.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      session_id:
+        description: The ID of the session.
+        type: int
+        returned: always
+        sample: 61
+      login_name:
+        description: The login.
+        type: str
+        returned: always
+        sample: reporting
+      host_name:
+        description: The computer of the client.
+        type: str
+        returned: always
+        sample: WEB01
+      program_name:
+        description: The program of the client.
+        type: str
+        returned: always
+        sample: Reports
+      status:
+        description: The status, such as V(running) or V(sleeping).
+        type: str
+        returned: always
+        sample: sleeping
+      login_time:
+        description: When the session started, in the time of the server.
+        type: str
+        returned: always
+        sample: "2026-12-29T09:00:00"
+      last_statement:
+        description: The last batch that the client sent.
+        type: str
+        returned: always
+        sample: SELECT 1

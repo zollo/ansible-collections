@@ -1,0 +1,3 @@
+---
+- name: Install or remove SQL Server
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/{{ mssql_server_state }}.yml"

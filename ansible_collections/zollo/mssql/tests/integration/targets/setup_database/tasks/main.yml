@@ -1,0 +1,24 @@
+---
+# A new database with one row, and nothing of an earlier run. The quotes in its name test the quoting.
+- name: Create the test database
+  zollo.mssql.query:
+    trust_certificate: true
+    query: |
+      DECLARE @sql nvarchar(max) = N'';
+      SELECT @sql += N'DROP DATABASE ' + QUOTENAME(name) + N';' FROM sys.databases
+      WHERE source_database_id = DB_ID(N'Test''s ]db');
+      EXEC (@sql);
+      IF DB_ID(N'Test''s ]db') IS NOT NULL
+      BEGIN
+          ALTER DATABASE [Test's ]]db] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+          DROP DATABASE [Test's ]]db];
+      END;
+      GO
+      CREATE DATABASE [Test's ]]db] ON (NAME = test_data, FILENAME = 'C:\Media\test.mdf')
+      LOG ON (NAME = test_log, FILENAME = 'C:\Media\test.ldf');
+      ALTER DATABASE [Test's ]]db] SET RECOVERY FULL;
+      GO
+      USE [Test's ]]db];
+      CREATE TABLE marks (id int);
+      INSERT INTO marks VALUES (1);
+      CREATE USER visitor WITHOUT LOGIN;

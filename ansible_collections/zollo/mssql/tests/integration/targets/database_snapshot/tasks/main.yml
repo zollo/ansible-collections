@@ -1,0 +1,168 @@
+---
+- name: Test the module
+  module_defaults:
+    group/zollo.mssql.mssql:
+      trust_certificate: true
+      database: "Test's ]db"
+  block:
+    - name: Create a snapshot in check mode
+      zollo.mssql.database_snapshot:
+        name: "It's ]one"
+      check_mode: true
+      diff: true
+      register: create_check
+
+    - name: Look for the snapshot
+      zollo.mssql.database_snapshot_info:
+      register: create_check_info
+
+    - name: Create the snapshot
+      zollo.mssql.database_snapshot:
+        name: "It's ]one"
+      register: create
+
+    - name: Create the snapshot again
+      zollo.mssql.database_snapshot:
+        name: "It's ]one"
+      register: create_again
+
+    - name: Create a second snapshot in another folder
+      zollo.mssql.database_snapshot:
+        name: two
+        path: C:\Media
+      register: second
+
+    - name: Get one snapshot
+      zollo.mssql.database_snapshot_info:
+        name: two
+        max_age: 1
+      register: info
+
+    - name: Get the snapshots of every database from the future
+      zollo.mssql.database_snapshot_info:
+        database: ""
+        max_age: -1
+      register: none_info
+
+    - name: Check the snapshots
+      ansible.builtin.assert:
+        that:
+          - create_check is changed
+          - create_check.diff.before.snapshots == []
+          - create_check.diff.after.snapshots == ["It's ]one"]
+          - create_check_info.snapshots == []
+          - create is changed
+          - create.snapshots | map(attribute='name') == ["It's ]one"]
+          - create_again is not changed
+          - second.snapshots | map(attribute='name') == ["It's ]one", 'two']
+          - info.snapshots == [second.snapshots[1]]
+          - info.snapshots[0].database == "Test's ]db"
+          - none_info.snapshots == []
+
+    - name: Change the database
+      zollo.mssql.query:
+        query: DELETE FROM marks
+
+    - name: Restore while there are two snapshots
+      zollo.mssql.database_snapshot:
+        name: "It's ]one"
+        state: restored
+      register: blocked
+      failed_when: "'one snapshot' not in blocked.msg or 'two' not in blocked.msg"
+
+    - name: Restore in check mode
+      zollo.mssql.database_snapshot:
+        name: "It's ]one"
+        state: restored
+        force: true
+      check_mode: true
+      register: restore_check
+
+    - name: Count the rows
+      zollo.mssql.query:
+        query: SELECT COUNT(*) AS n FROM marks
+        read_only: true
+      register: rows_check
+
+    - name: Keep a session open in the database
+      ansible.windows.win_powershell:
+        script: |
+          $text = "Server=localhost;Database=Test's ]db;Integrated Security=true"
+          $connection = New-Object System.Data.SqlClient.SqlConnection $text
+          $connection.Open()
+          Start-Sleep -Seconds 300
+      async: 300
+      poll: 0
+
+    - name: Wait for the session
+      zollo.mssql.session_info:
+      register: open
+      until: open.sessions | length > 0
+      retries: 30
+      delay: 1
+
+    - name: Restore the database
+      zollo.mssql.database_snapshot:
+        name: "It's ]one"
+        state: restored
+        force: true
+      register: restore
+
+    - name: Count the rows again
+      zollo.mssql.query:
+        query: SELECT COUNT(*) AS n FROM marks
+        read_only: true
+      register: rows_restored
+
+    - name: Check the restore
+      ansible.builtin.assert:
+        that:
+          - restore_check is changed
+          - rows_check.results[0][0].n == 0
+          - restore is changed
+          - restore.restored_from == "It's ]one"
+          - restore.snapshots | map(attribute='name') == ["It's ]one"]
+          - rows_restored.results[0][0].n == 1
+
+    - name: Remove the snapshots in check mode
+      zollo.mssql.database_snapshot:
+        state: absent
+      check_mode: true
+      register: remove_check
+
+    - name: Remove the snapshots
+      zollo.mssql.database_snapshot:
+        state: absent
+      register: remove
+
+    - name: Remove the snapshots again
+      zollo.mssql.database_snapshot:
+        state: absent
+      register: remove_again
+
+    - name: Check that they are gone
+      ansible.builtin.assert:
+        that:
+          - remove_check is changed
+          - remove is changed
+          - remove.snapshots == []
+          - remove_again is not changed
+
+    - name: Restore without a snapshot
+      zollo.mssql.database_snapshot:
+        state: restored
+      register: nothing
+      failed_when: "'There is no snapshot' not in nothing.msg"
+
+    - name: Take a snapshot with the name of a database
+      zollo.mssql.database_snapshot:
+        name: master
+      register: taken
+      failed_when: "'is not a snapshot' not in taken.msg"
+
+    - name: Take a snapshot of a database that does not exist
+      zollo.mssql.database_snapshot:
+        database: nowhere
+        name: three
+      register: missing
+      failed_when: "'There is no database' not in missing.msg"

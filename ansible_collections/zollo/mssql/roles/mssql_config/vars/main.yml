@@ -1,0 +1,5 @@
+---
+__mssql_config_instance: >-
+  {{ 'localhost' if mssql_config_instance_name | upper == 'MSSQLSERVER'
+     else 'localhost\\' ~ mssql_config_instance_name }}
+__mssql_config_registry: HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server

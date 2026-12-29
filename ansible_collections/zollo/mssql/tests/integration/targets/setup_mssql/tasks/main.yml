@@ -1,0 +1,43 @@
+---
+# Two instances, because log shipping and availability groups need a second one.
+- name: Look for SQL Server
+  ansible.windows.win_service_info:
+    name: MSSQL$SECOND
+  register: setup_mssql_service
+
+- name: Install SQL Server
+  when: not setup_mssql_service.exists
+  block:
+    - name: Create the folder for the downloads
+      ansible.windows.win_file:
+        path: C:\Media
+        state: directory
+
+    # The web installer of Microsoft downloads the same files, but it hangs without a desktop.
+    - name: Download the installation media of the Developer edition
+      ansible.windows.win_get_url:
+        url: "https://download.microsoft.com/download/3/8/d/38de7036-2433-4207-8eae-06e247e17b25/{{ item }}"
+        dest: C:\Media\{{ item }}
+        force: false
+      loop: [SQLServer2022-DEV-x64-ENU.exe, SQLServer2022-DEV-x64-ENU.box]
+      async: 3600
+      poll: 15
+
+    - name: Unpack the installation media
+      ansible.windows.win_command:
+        argv: [C:\Media\SQLServer2022-DEV-x64-ENU.exe, /Q, '/X:C:\Media\setup']
+        creates: C:\Media\setup\setup.exe
+
+    - name: Install the instances
+      ansible.builtin.include_role:
+        name: zollo.mssql.mssql_server
+      vars:
+        mssql_server_source_path: C:\Media\setup
+        mssql_server_sa_password: "{{ ansible_password }}"
+        mssql_server_instance_name: "{{ instance.name }}"
+        mssql_server_tcp_port: "{{ instance.port }}"
+      loop:
+        - {name: MSSQLSERVER, port: 1433}
+        - {name: SECOND, port: 1533}
+      loop_control:
+        loop_var: instance

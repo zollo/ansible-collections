@@ -1,0 +1,40 @@
+---
+# The integration tests of zollo.mssql against SQL Server on a throwaway Windows Server in a virtual machine.
+# Apart from CI because installing Windows and SQL Server takes so long.
+name: SQL Server
+
+on:
+  pull_request:
+    paths: [ansible_collections/zollo/mssql/**, .github/workflows/mssql.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mssql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: ansible_collections/zollo/mssql
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install ansible-core
+      # From GitHub, so that this does not depend on Ansible Galaxy.
+      - name: Install the collections that this one depends on
+        run: >-
+          ansible-galaxy collection install --no-deps --collections-path ../../..
+          git+https://github.com/ansible-collections/ansible.windows.git,3.10.0
+          git+https://github.com/LowlyDBA/lowlydba.sqlserver.git,3.1.1
+      - name: Start the server
+        run: python tests/integration/server/start.py
+      - name: Integration tests
+        run: ansible-test windows-integration --venv --python 3.13 --color

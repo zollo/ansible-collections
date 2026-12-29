@@ -1,0 +1,41 @@
+---
+mssql_server_state: present
+mssql_server_instance_name: MSSQLSERVER
+
+# Folder on the host, or a share, with setup.exe and the rest of the installation media.
+# mssql_server_source_path: D:\
+
+mssql_server_features: [SQLENGINE]
+mssql_server_collation: SQL_Latin1_General_CP1_CI_AS
+
+# Windows accounts that become administrators of SQL Server.
+mssql_server_sysadmins: [BUILTIN\Administrators]
+# Turns on SQL Server authentication, with this password for the sa login.
+# mssql_server_sa_password: a secret
+
+# The account for the services of the engine and the agent. Without one, setup creates virtual accounts.
+# A group managed service account ends in $ and has no password.
+# mssql_server_service_account: EXAMPLE\svc-sql
+# mssql_server_service_password: a secret
+
+# Folders on the server. Setup chooses each one that is not set.
+# mssql_server_data_path: M:\Data
+# mssql_server_log_path: L:\Log
+# mssql_server_backup_path: W:\Backup
+# mssql_server_tempdb_path: T:\TempDB
+
+# Folder with a cumulative update that setup installs too.
+# mssql_server_update_path: D:\Updates
+
+mssql_server_tcp_port: 1433
+mssql_server_reboot_timeout: 1800
+# Options of the SqlSetup resource of SqlServerDsc that the role does not have a variable for.
+mssql_server_setup_options: {}
+
+# The PowerShell modules that the roles and modules of this collection use, from the PowerShell Gallery.
+# An empty list installs nothing.
+mssql_server_powershell_modules:
+  - name: SqlServerDsc
+    version: 17.5.1
+  - name: dbatools
+    version: 2.9.4

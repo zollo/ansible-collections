@@ -1,0 +1,106 @@
+---
+- name: Test the module
+  module_defaults:
+    group/zollo.mssql.mssql:
+      trust_certificate: true
+  block:
+    - name: Run a query with parameters
+      zollo.mssql.query:
+        query: |
+          SELECT @text AS text, @number AS number, CAST(NULL AS int) AS nothing, 0x0102 AS bytes, 1;
+          SELECT 'a' AS letter UNION SELECT 'b' ORDER BY letter;
+          SELECT 1 AS empty WHERE 1 = 0;
+        parameters: {text: "it's; DROP TABLE x", number: 5}
+        read_only: true
+      register: select
+
+    - name: Check the values and types
+      ansible.builtin.assert:
+        that:
+          - select is not changed
+          - select.results | length == 3
+          - select.results[0] == [expected]
+          - select.results[1] | map(attribute='letter') == ['a', 'b']
+          - select.results[2] == []
+      vars:
+        expected: {text: "it's; DROP TABLE x", number: 5, nothing: null, bytes: "AQI=", column5: 1}
+
+    - name: Run a script in check mode
+      zollo.mssql.query:
+        query: CREATE TABLE tempdb.dbo.query_test (id int)
+      check_mode: true
+      register: write_check
+
+    - name: Write a script with batches
+      ansible.windows.win_copy:
+        dest: C:\Windows\Temp\query_test.sql
+        content: |
+          CREATE TABLE tempdb.dbo.query_test (id int);
+          GO
+          INSERT INTO tempdb.dbo.query_test VALUES (1), (2);
+          go -- a comment
+          SELECT 'GO' AS word, COUNT(*) AS rows_found FROM tempdb.dbo.query_test;
+          DROP TABLE tempdb.dbo.query_test;
+
+    - name: Run the script
+      zollo.mssql.query:
+        path: C:\Windows\Temp\query_test.sql
+        database: tempdb
+      register: script
+
+    - name: Check the scripts
+      ansible.builtin.assert:
+        that:
+          - write_check is changed
+          - write_check.results == []
+          - script is changed
+          - script.results[0][0].rows_found == 2
+
+    - name: Run a wrong query
+      zollo.mssql.query:
+        query: "SELECT 1\nGO\nSELCT 1"
+      register: wrong
+      failed_when: "'Batch 2 failed' not in wrong.msg"
+
+    - name: Run a file that does not exist
+      zollo.mssql.query:
+        path: C:\nowhere.sql
+      register: missing
+      failed_when: "'There is no file' not in missing.msg"
+
+    - name: Run into the time limit
+      zollo.mssql.query:
+        query: WAITFOR DELAY '00:00:10'
+        timeout: 1
+      register: slow
+      failed_when: "'imeout' not in slow.msg"
+
+    - name: Use SQL Server authentication on the second instance
+      zollo.mssql.query:
+        sql_instance: localhost,1533
+        sql_username: sa
+        sql_password: "{{ ansible_password }}"
+        query: SELECT SUSER_SNAME() AS login, @@SERVICENAME AS instance
+        read_only: true
+      register: sa
+      failed_when: sa.results[0][0].login != 'sa' or sa.results[0][0].instance != 'SECOND'
+
+    - name: Use a wrong password
+      zollo.mssql.query:
+        sql_username: sa
+        sql_password: wrong
+        query: SELECT 1
+      register: denied
+      failed_when: "'Failed to connect' not in denied.msg or 'Login failed' not in denied.msg"
+
+    - name: Do not trust the self-signed certificate
+      zollo.mssql.query:
+        query: SELECT 1
+        trust_certificate: false
+      register: untrusted
+      failed_when: "'certificate' not in untrusted.msg"
+  always:
+    - name: Remove the script
+      ansible.windows.win_file:
+        path: C:\Windows\Temp\query_test.sql
+        state: absent

@@ -1,0 +1,26 @@
+---
+mssql_config_instance_name: MSSQLSERVER
+
+# The login for SQL Server authentication. Without it, the role uses the account that runs the tasks.
+# mssql_config_sql_username: sa
+# mssql_config_sql_password: a secret
+
+# Accept the self-signed certificate that SQL Server creates by itself. The role connects on the server itself.
+mssql_config_trust_certificate: true
+
+# Settings of sp_configure, by the names that dbatools uses, such as MaxDegreeOfParallelism.
+mssql_config_settings: {}
+# Part of the memory of the server that SQL Server may use, in percent.
+# mssql_config_max_memory_percent: 80
+
+# Trace flags that SQL Server starts with. This is the complete list.
+# mssql_config_trace_flags: [3226]
+# Restart SQL Server when a setting needs that.
+mssql_config_restart: false
+
+mssql_config_error_log_count: 6
+mssql_config_telemetry: true
+
+mssql_config_logins: []
+mssql_config_databases: []
+mssql_config_users: []

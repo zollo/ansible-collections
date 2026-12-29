@@ -7,6 +7,7 @@ wrap one of Joe's Python SDKs.
 | --- | --- |
 | `zollo.artex` | [artex-python](https://github.com/zollo/artex-python), imported as `artex_client` |
 | `zollo.digicert` | [digicert-python](https://github.com/zollo/digicert-python), imported as `digicert` |
+| `zollo.mssql` | None. It has PowerShell modules and roles for Microsoft SQL Server on Windows |
 | `zollo.windows` | None. It has PowerShell modules and roles for Windows hosts |
 
 ## Always
@@ -43,7 +44,7 @@ collection. The collections share no code, because each is installed without the
 
 ## Modules
 
-`zollo.windows` has no SDK and no `auth.py`. Its own `CLAUDE.md` says what differs.
+`zollo.mssql` and `zollo.windows` have no SDK and no `auth.py`. Their own `CLAUDE.md` says what differs.
 
 - Name a module after one resource, in the singular: `zollo.artex.task`. When an SDK covers several
   products, start with the product: `zollo.digicert.certcentral_order`.

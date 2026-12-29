@@ -1,0 +1,71 @@
+---
+- name: Test the module
+  module_defaults:
+    group/zollo.mssql.mssql:
+      trust_certificate: true
+  vars:
+    database: "Test's ]db"
+  block:
+    - name: Back the database up
+      zollo.mssql.query:
+        query: BACKUP DATABASE @database TO DISK = 'NUL'
+        parameters:
+          database: "{{ database }}"
+
+    - name: Get one database
+      zollo.mssql.database_info:
+        name: ["{{ database }}"]
+      register: one
+
+    - name: Get every user database
+      zollo.mssql.database_info:
+      register: users
+
+    - name: Get the online databases with the simple recovery model
+      zollo.mssql.database_info:
+        include_system: true
+        recovery_model: simple
+        status: [online]
+      register: simple
+
+    - name: Take the database offline
+      zollo.mssql.query:
+        query: ALTER DATABASE [Test's ]]db] SET OFFLINE WITH ROLLBACK IMMEDIATE
+
+    - name: Get the offline databases
+      zollo.mssql.database_info:
+        status: [offline]
+      register: offline
+
+    - name: Look for a database that does not exist
+      zollo.mssql.database_info:
+        name: [nowhere]
+      register: missing
+
+    - name: Check the databases
+      ansible.builtin.assert:
+        that:
+          - one is not changed
+          - one.databases | length == 1
+          - one.databases[0].name == database
+          - one.databases[0].status == 'online'
+          - one.databases[0].recovery_model == 'full'
+          - one.databases[0].size_mb > 1
+          - not one.databases[0].system
+          - not one.databases[0].cdc_enabled
+          - one.databases[0].last_full_backup is not none
+          - one.databases[0].last_log_backup is none
+          - one.databases[0].log_shipping_role is none
+          - "one.databases[0].users == [{'name': 'visitor', 'login': none}]"
+          - database in users.databases | map(attribute='name')
+          - "'master' not in users.databases | map(attribute='name')"
+          - "'master' in simple.databases | map(attribute='name')"
+          - database not in simple.databases | map(attribute='name')
+          - offline.databases | map(attribute='name') == [database]
+          - not offline.databases[0].accessible
+          - offline.databases[0].users == []
+          - missing.databases == []
+  always:
+    - name: Take the database online
+      zollo.mssql.query:
+        query: ALTER DATABASE [Test's ]]db] SET ONLINE

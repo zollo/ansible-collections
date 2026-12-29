@@ -1,0 +1,98 @@
+---
+argument_specs:
+  main:
+    short_description: Install and remove Microsoft SQL Server
+    description:
+      - Install an instance of Microsoft SQL Server on Windows from its installation media, or remove one.
+    author:
+      - Joe Zollo (@zollo)
+    version_added: 1.0.0
+    options:
+      mssql_server_state:
+        description:
+          - Whether to install or to remove the instance.
+          - Removing it leaves the database files, the shared components and the PowerShell modules on the server.
+        type: str
+        choices: [present, absent]
+        default: present
+      mssql_server_instance_name:
+        description: The name of the instance. V(MSSQLSERVER) is the default instance.
+        type: str
+        default: MSSQLSERVER
+      mssql_server_source_path:
+        description:
+          - The folder on the host, or a network share, with the installation media.
+          - Required with O(mssql_server_state=present).
+        type: str
+      mssql_server_features:
+        description: The features to install, by the names that setup uses.
+        type: list
+        elements: str
+        default: [SQLENGINE]
+      mssql_server_collation:
+        description: The default collation. Setup only uses it for a new instance.
+        type: str
+        default: SQL_Latin1_General_CP1_CI_AS
+      mssql_server_sysadmins:
+        description: The Windows accounts that become administrators of a new instance.
+        type: list
+        elements: str
+        default: [BUILTIN\Administrators]
+      mssql_server_sa_password:
+        description: Turns on SQL Server authentication for a new instance, with this password for the C(sa) login.
+        type: str
+      mssql_server_service_account:
+        description:
+          - The account for the services of SQL Server and its agent.
+          - Without it, setup creates a virtual account for each service.
+        type: str
+      mssql_server_service_password:
+        description: The password of the service account. A group managed service account has none.
+        type: str
+      mssql_server_data_path:
+        description: The default folder for data files.
+        type: str
+      mssql_server_log_path:
+        description: The default folder for log files.
+        type: str
+      mssql_server_backup_path:
+        description: The default folder for backups.
+        type: str
+      mssql_server_tempdb_path:
+        description: The folder for tempdb.
+        type: str
+      mssql_server_update_path:
+        description: A folder with a cumulative update that setup installs together with a new instance.
+        type: str
+      mssql_server_tcp_port:
+        description: The TCP port of the instance. The role does not change the firewall.
+        type: int
+        default: 1433
+      mssql_server_reboot_timeout:
+        description: How long to wait for the server when it has to restart, in seconds.
+        type: int
+        default: 1800
+      mssql_server_setup_options:
+        description:
+          - More options for the C(SqlSetup) resource of the C(SqlServerDsc) PowerShell module.
+          - They replace what the role sets itself.
+        type: dict
+        default: {}
+      mssql_server_powershell_modules:
+        description: The PowerShell modules to install from the PowerShell Gallery. The role needs C(SqlServerDsc).
+        type: list
+        elements: dict
+        default:
+          - name: SqlServerDsc
+            version: 17.5.1
+          - name: dbatools
+            version: 2.9.4
+        options:
+          name:
+            description: The name of the module.
+            type: str
+            required: true
+          version:
+            description: The exact version.
+            type: str
+            required: true

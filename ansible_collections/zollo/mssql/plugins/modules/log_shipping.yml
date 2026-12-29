@@ -1,0 +1,132 @@
+# Copyright: (c) 2019-2022, VMware, Inc.
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: log_shipping
+  short_description: Set up and remove log shipping
+  version_added: 1.0.0
+  description:
+    - Set up log shipping of a database from one SQL Server instance to another, and remove it.
+    - The options O(ignore:sql_instance), O(ignore:sql_username) and O(ignore:sql_password) are for the primary
+      instance.
+  requirements:
+    - The C(dbatools) PowerShell module, version 2.0.0 or later
+  options:
+    database:
+      description:
+        - The database to ship.
+      type: str
+      required: true
+    secondary_instance:
+      description:
+        - The instance that receives the log backups.
+      type: str
+      required: true
+    secondary_username:
+      description:
+        - The login for SQL Server authentication on the secondary instance.
+        - Without it, the module uses Windows authentication there.
+      type: str
+    secondary_password:
+      description:
+        - The password of O(secondary_username).
+      type: str
+    secondary_database_suffix:
+      description:
+        - Text to add to the name of the database on the secondary instance.
+      type: str
+      default: ""
+    shared_path:
+      description:
+        - The network share for the log backups. The primary instance writes to it, and the secondary instance reads
+          from it.
+        - Required when O(state=present).
+      type: str
+    local_path:
+      description:
+        - The same folder as a local path of the primary instance.
+      type: str
+    copy_path:
+      description:
+        - The folder where the secondary instance copies the log backups to.
+        - Required when O(state=present).
+      type: str
+    backup_interval:
+      description:
+        - How often to back up the log, in minutes.
+      type: int
+      default: 15
+    copy_interval:
+      description:
+        - How often to copy the backups, in minutes.
+      type: int
+      default: 15
+    restore_interval:
+      description:
+        - How often to restore the copied backups, in minutes.
+      type: int
+      default: 15
+    compress:
+      description:
+        - Whether to compress the log backups.
+      type: bool
+      default: true
+    initialize:
+      description:
+        - Whether to create the secondary database from a new full backup.
+        - Set this to V(false) when you have restored it already, without recovery.
+      type: bool
+      default: true
+    remove_secondary_database:
+      description:
+        - Whether O(state=absent) removes the database on the secondary instance too.
+      type: bool
+      default: false
+    state:
+      description:
+        - V(present) sets up log shipping. When the database ships its log already, the module changes nothing, not
+          even the paths and intervals.
+        - V(absent) removes log shipping. The database on the secondary instance stays in the restoring state unless
+          you set O(remove_secondary_database).
+      type: str
+      choices: [absent, present]
+      default: present
+  notes:
+    - SQL Server Agent has to run on both instances.
+    - Microsoft SQL Server Express does not support log shipping.
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+    - zollo.mssql.connection
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: full
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.mssql.database_info
+
+EXAMPLES: |
+  - name: Ship the log of a database to a second server
+    zollo.mssql.log_shipping:
+      database: Sales
+      sql_instance: sql01.example.com
+      secondary_instance: sql02.example.com
+      shared_path: \\sql01.example.com\Backup
+      copy_path: W:\LogShipping
+      backup_interval: 5
+      copy_interval: 5
+      restore_interval: 5
+
+  - name: Stop shipping it
+    zollo.mssql.log_shipping:
+      database: Sales
+      sql_instance: sql01.example.com
+      secondary_instance: sql02.example.com
+      state: absent
