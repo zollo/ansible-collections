@@ -61,8 +61,8 @@ mssql_server_setup_options:
 
 ## Good to know
 
-- Most variables only apply to a new instance. The role does not move folders or change accounts later. It does set the TCP
-  port each time, which applies after the next restart of the service.
+- Most variables only apply to a new instance. The role does not move folders or change accounts later. It does change
+  the TCP port, which restarts the service.
 - The role restarts Windows when setup asks for that.
 - The role does not open the firewall or create accounts and service principal names. Use `community.windows.win_firewall_rule`,
   `microsoft.ad.user` and `lowlydba.sqlserver.spn`.

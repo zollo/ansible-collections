@@ -85,8 +85,10 @@
       register: sa
       failed_when: sa.results[0][0].login != 'sa' or sa.results[0][0].instance != 'SECOND'
 
+    # Over TCP, because shared memory can lose the reason of the refusal.
     - name: Use a wrong password
       zollo.mssql.query:
+        sql_instance: localhost,1433
         sql_username: sa
         sql_password: wrong
         query: SELECT 1
