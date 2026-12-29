@@ -1,0 +1,6 @@
+---
+- name: Configure the instance
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/instance.yml"
+
+- name: Configure the logins, databases and users
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/databases.yml"

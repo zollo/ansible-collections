@@ -1,0 +1,143 @@
+# Copyright: (c) 2019-2022, VMware, Inc.
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: availability_group_sync
+  short_description: Copy logins, jobs and other server objects to the secondary replicas
+  version_added: 1.0.0
+  description:
+    - An availability group replicates its databases, but not the objects outside of them, such as logins and jobs.
+      This module copies those from the primary replica to every secondary replica.
+  requirements:
+    - The C(dbatools) PowerShell module, version 2.0.0 or later
+  options:
+    name:
+      description:
+        - The name of the availability group.
+      type: str
+      required: true
+    include:
+      description:
+        - The types of objects to copy.
+      type: list
+      elements: str
+      choices:
+        - agent_alerts
+        - agent_categories
+        - agent_jobs
+        - agent_operators
+        - agent_proxies
+        - agent_schedules
+        - credentials
+        - custom_errors
+        - database_mail
+        - database_owners
+        - linked_servers
+        - login_permissions
+        - logins
+        - sp_configure
+        - system_triggers
+      default: [logins, login_permissions]
+    login:
+      description:
+        - Only copy these logins and their permissions.
+      type: list
+      elements: str
+    exclude_login:
+      description:
+        - Do not copy these logins and their permissions.
+      type: list
+      elements: str
+    job:
+      description:
+        - Only copy these jobs.
+      type: list
+      elements: str
+    exclude_job:
+      description:
+        - Do not copy these jobs.
+      type: list
+      elements: str
+    disable_jobs:
+      description:
+        - Whether to disable the copied jobs on the secondary replicas.
+      type: bool
+      default: false
+    force:
+      description:
+        - Whether to replace objects that exist already on the secondary replicas.
+        - This drops and creates them again each time, so the module is not idempotent with it.
+      type: bool
+      default: false
+    secondary_username:
+      description:
+        - The login for SQL Server authentication on the secondary replicas.
+        - The default is the same as for the primary replica.
+      type: str
+    secondary_password:
+      description:
+        - The password of O(secondary_username).
+      type: str
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+    - zollo.mssql.connection
+  attributes:
+    check_mode:
+      support: none
+      details: The module skips the task, because C(dbatools) cannot tell what would change.
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.mssql.availability_group_info
+    - module: lowlydba.sqlserver.availability_group
+
+EXAMPLES: |
+  - name: Copy the logins to the secondary replicas
+    zollo.mssql.availability_group_sync:
+      name: AG1
+
+  - name: Copy the jobs, but only run them on the primary replica
+    zollo.mssql.availability_group_sync:
+      name: AG1
+      include: [agent_categories, agent_operators, agent_schedules, agent_jobs]
+      disable_jobs: true
+
+RETURN:
+  objects:
+    description: What the module looked at.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      type:
+        description: The type of the object.
+        type: str
+        returned: always
+        sample: "Login - SqlLogin"
+      name:
+        description: The name of the object.
+        type: str
+        returned: always
+        sample: reporting
+      replica:
+        description: The secondary replica.
+        type: str
+        returned: always
+        sample: SQL02
+      status:
+        description: V(successful) when the module copied the object, V(skipped) when it did not have to.
+        type: str
+        returned: always
+        sample: successful
+      notes:
+        description: Why the module skipped the object.
+        type: str
+        returned: always
+        sample: Already exists on destination

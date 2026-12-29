@@ -1,0 +1,166 @@
+---
+- name: Test the module
+  module_defaults:
+    group/zollo.mssql.mssql:
+      trust_certificate: true
+    zollo.mssql.log_shipping:
+      trust_certificate: true
+      database: ShipTest
+      secondary_instance: localhost\SECOND
+      secondary_database_suffix: _copy
+  vars:
+    # dbatools looks at the share with the account of the task, and WinRM does not pass its credentials on.
+    ansible_become: true
+    ansible_become_method: ansible.builtin.runas
+    ansible_become_user: "{{ ansible_user }}"
+    ansible_become_password: "{{ ansible_password }}"
+  block:
+    - name: Create the folders
+      ansible.windows.win_file:
+        path: "{{ item }}"
+        state: directory
+      loop: [C:\Ship\Backup, C:\Ship\Copy]
+
+    - name: Let the services write to them
+      ansible.windows.win_acl:
+        path: C:\Ship
+        user: Everyone
+        rights: FullControl
+        type: allow
+
+    - name: Share the folder for the backups
+      ansible.windows.win_share:
+        name: Ship
+        path: C:\Ship\Backup
+        full: Everyone
+
+    - name: Create the database
+      zollo.mssql.query:
+        query: |
+          IF DB_ID('ShipTest') IS NULL CREATE DATABASE ShipTest;
+          ALTER DATABASE ShipTest SET RECOVERY FULL;
+
+    - name: Set up log shipping in check mode
+      zollo.mssql.log_shipping: &ship
+        shared_path: \\localhost\Ship
+        copy_path: C:\Ship\Copy
+        backup_interval: 7
+      check_mode: true
+      register: present_check
+
+    - name: Get the database
+      zollo.mssql.database_info:
+        name: [ShipTest]
+      register: before
+
+    - name: Set up log shipping
+      zollo.mssql.log_shipping: *ship
+      register: present
+
+    - name: Set up log shipping again
+      zollo.mssql.log_shipping: *ship
+      register: present_again
+
+    - name: Get the primary database
+      zollo.mssql.database_info:
+        name: [ShipTest]
+      register: primary
+
+    - name: Get the secondary database
+      zollo.mssql.database_info:
+        sql_instance: localhost\SECOND
+        name: [ShipTest_copy]
+      register: secondary
+
+    - name: Get the schedule of the backups
+      zollo.mssql.query:
+        query: |
+          SELECT s.freq_subday_interval AS minutes FROM msdb.dbo.sysschedules AS s
+          JOIN msdb.dbo.sysjobschedules AS j ON j.schedule_id = s.schedule_id
+          JOIN msdb.dbo.log_shipping_primary_databases AS p ON p.backup_job_id = j.job_id
+          WHERE p.primary_database = 'ShipTest'
+        read_only: true
+      register: schedule
+
+    - name: Ship to another database
+      zollo.mssql.log_shipping:
+        <<: *ship
+        secondary_database_suffix: _other
+      register: other
+      failed_when: "'already ships its log' not in other.msg"
+
+    - name: Remove log shipping in check mode
+      zollo.mssql.log_shipping: &remove
+        state: absent
+        remove_secondary_database: true
+      check_mode: true
+      register: absent_check
+
+    - name: Remove log shipping
+      zollo.mssql.log_shipping: *remove
+      register: absent
+
+    - name: Remove log shipping again
+      zollo.mssql.log_shipping: *remove
+      register: absent_again
+
+    - name: Get the primary database again
+      zollo.mssql.database_info:
+        name: [ShipTest]
+      register: after
+
+    - name: Look for the secondary database
+      zollo.mssql.database_info:
+        sql_instance: localhost\SECOND
+        name: [ShipTest_copy]
+      register: after_secondary
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - present_check is changed
+          - before.databases[0].log_shipping_role is none
+          - present is changed
+          - present_again is not changed
+          - primary.databases[0].log_shipping_role == 'primary'
+          - secondary.databases[0].log_shipping_role == 'secondary'
+          - secondary.databases[0].status == 'restoring'
+          - schedule.results[0][0].minutes == 7
+          - absent_check is changed
+          - absent is changed
+          - absent_again is not changed
+          - after.databases[0].log_shipping_role is none
+          - after_secondary.databases == []
+
+    - name: Ship a database that does not exist
+      zollo.mssql.log_shipping:
+        <<: *ship
+        database: nowhere
+      register: missing
+      failed_when: "'There is no database nowhere' not in missing.msg"
+
+    - name: Use an interval that is not valid
+      zollo.mssql.log_shipping:
+        <<: *ship
+        copy_interval: 0
+      register: interval
+      failed_when: "'copy_interval must be between' not in interval.msg"
+  always:
+    - name: Remove log shipping
+      zollo.mssql.log_shipping:
+        state: absent
+        remove_secondary_database: true
+
+    - name: Remove the database
+      zollo.mssql.query:
+        query: DROP DATABASE IF EXISTS ShipTest
+
+    - name: Remove the share
+      ansible.windows.win_share:
+        name: Ship
+        state: absent
+
+    - name: Remove the folder
+      ansible.windows.win_file:
+        path: C:\Ship
+        state: absent

@@ -1,0 +1,74 @@
+---
+- name: Test the module
+  module_defaults:
+    group/zollo.mssql.mssql:
+      trust_certificate: true
+      database: "Test's ]db"
+  block:
+    - name: End the sessions when there are none
+      zollo.mssql.session:
+      register: none_open
+
+    - name: Keep a session with a transaction open
+      ansible.windows.win_powershell:
+        script: |
+          $text = "Server=localhost;Database=Test's ]db;Integrated Security=true;Application Name=visitor"
+          $connection = New-Object System.Data.SqlClient.SqlConnection $text
+          $connection.Open()
+          $command = $connection.CreateCommand()
+          $command.CommandText = 'BEGIN TRANSACTION; INSERT INTO marks VALUES (2)'
+          $command.ExecuteNonQuery()
+          Start-Sleep -Seconds 300
+      async: 300
+      poll: 0
+
+    - name: Wait for the session
+      zollo.mssql.session_info:
+      register: info
+      until: info.sessions | length > 0
+      retries: 30
+      delay: 1
+
+    - name: Leave out the login of the session
+      zollo.mssql.session:
+        exclude_login: ["{{ info.sessions[0].login_name }}"]
+      register: excluded
+
+    - name: Only end the sessions of another login
+      zollo.mssql.session:
+        login: [sa]
+      register: other
+
+    - name: End the sessions in check mode
+      zollo.mssql.session:
+      check_mode: true
+      register: end_check
+
+    - name: End the sessions
+      zollo.mssql.session:
+      register: end
+
+    - name: Look for sessions
+      zollo.mssql.session_info:
+      register: after
+
+    - name: Check the sessions
+      ansible.builtin.assert:
+        that:
+          - none_open is not changed
+          - info is not changed
+          - info.sessions[0].program_name == 'visitor'
+          - info.sessions[0].last_statement is search('INSERT INTO marks')
+          - excluded is not changed
+          - other is not changed
+          - end_check is changed
+          - end_check.sessions | length == 1
+          - end is changed
+          - end.sessions[0].session_id == info.sessions[0].session_id
+          - after.sessions == []
+
+    - name: Use a database that does not exist
+      zollo.mssql.session:
+        database: nowhere
+      register: missing
+      failed_when: "'There is no database' not in missing.msg"

@@ -1,0 +1,40 @@
+---
+# A throwaway Windows Server for the integration tests, in a virtual machine.
+#
+# It downloads the evaluation edition from Microsoft and installs it without questions. It needs KVM.
+# A SQL Server on Linux is the second replica of an availability group, because two of them cannot be on one computer.
+# Only this computer can reach them. Watch its screen at http://127.0.0.1:8026.
+name: zollo-mssql-test
+
+services:
+  windows:
+    image: dockurr/windows:${WINDOWS_IMAGE_TAG:-6.06}
+    environment:
+      VERSION: ${WINDOWS_VERSION:-2025}
+      USERNAME: ansible
+      PASSWORD: ${WINDOWS_PASSWORD-}
+      CPU_CORES: 4
+      RAM_SIZE: 12G
+      DISK_SIZE: 96G
+    devices: [/dev/kvm, /dev/net/tun]
+    cap_add: [NET_ADMIN]
+    ports:
+      - "127.0.0.1:${WINDOWS_TEST_PORT:-15975}:5985"
+      - "127.0.0.1:${WINDOWS_SCREEN_PORT:-8026}:8006"
+    volumes:
+      - ./oem:/oem:ro
+      - storage:/storage
+    stop_grace_period: 2m
+
+  # Reached by this name from Windows.
+  replica:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    hostname: replica
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${WINDOWS_PASSWORD-}
+      MSSQL_ENABLE_HADR: 1
+      MSSQL_AGENT_ENABLED: "true"
+
+volumes:
+  storage:

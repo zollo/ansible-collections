@@ -1,0 +1,37 @@
+---
+- name: Test the module
+  module_defaults:
+    group/zollo.mssql.mssql:
+      trust_certificate: true
+  block:
+    - name: Get the default instance
+      zollo.mssql.instance_info:
+      register: default
+
+    - name: Get the second instance
+      zollo.mssql.instance_info:
+        sql_instance: localhost\SECOND
+      check_mode: true
+      register: second
+
+    - name: Check the instances
+      ansible.builtin.assert:
+        that:
+          - default is not changed
+          - default.instance.instance_name == 'MSSQLSERVER'
+          - default.instance.name == default.instance.computer_name
+          - default.instance.version is version('16.0', '>=')
+          - default.instance.edition is search('Developer')
+          - default.instance.collation == 'SQL_Latin1_General_CP1_CI_AS'
+          - not default.instance.clustered
+          - not default.instance.windows_authentication_only
+          - default.instance.memory_mb > 4096
+          - default.instance.backup_path is search('MSSQLSERVER')
+          - second.instance.instance_name == 'SECOND'
+          - second.instance.name == default.instance.name ~ '\\SECOND'
+
+    - name: Look for an instance that does not exist
+      zollo.mssql.instance_info:
+        sql_instance: localhost\NOWHERE
+      register: missing
+      failed_when: "'Failed to connect to the SQL Server instance' not in missing.msg"

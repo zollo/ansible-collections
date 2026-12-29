@@ -1,0 +1,158 @@
+# Copyright: (c) 2019-2022, VMware, Inc.
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: agent_job
+  short_description: Run, stop, change and remove SQL Server Agent jobs
+  version_added: 1.0.0
+  description:
+    - Control a job of SQL Server Agent that exists already.
+    - To create a job, use M(lowlydba.sqlserver.agent_job), or run its script with M(zollo.mssql.query).
+  options:
+    name:
+      description:
+        - The name of the job.
+      type: str
+      required: true
+    enabled:
+      description:
+        - Whether the schedules of the job start it.
+      type: bool
+    owner:
+      description:
+        - The login that owns the job.
+      type: str
+    wait:
+      description:
+        - Whether to wait until the job is done when O(state=started). The task fails when the job does not succeed.
+      type: bool
+      default: false
+    timeout:
+      description:
+        - How long to wait for the job to end, in seconds. This applies to O(wait) and to O(state=stopped).
+      type: int
+      default: 3600
+    state:
+      description:
+        - V(present) only applies O(enabled) and O(owner). The job has to exist.
+        - V(started) runs the job unless it runs already. A job that is done runs again.
+        - V(stopped) stops the job when it runs.
+        - V(absent) removes the job and its history.
+      type: str
+      choices: [absent, present, started, stopped]
+      default: present
+  notes:
+    - SQL Server Agent has to run for V(started) and V(stopped).
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+    - zollo.mssql.connection
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: full
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.mssql.agent_job_info
+    - module: lowlydba.sqlserver.agent_job
+
+EXAMPLES: |
+  - name: Run a job and wait for the result
+    zollo.mssql.agent_job:
+      name: Nightly import
+      state: started
+      wait: true
+      timeout: 1800
+
+  - name: Stop a job and keep its schedules from starting it
+    zollo.mssql.agent_job:
+      name: Nightly import
+      enabled: false
+      state: stopped
+
+  - name: Get the jobs of a database
+    zollo.mssql.agent_job_info:
+      database: Sales
+    register: sales
+
+  - name: Remove them
+    zollo.mssql.agent_job:
+      name: "{{ item.name }}"
+      state: absent
+    loop: "{{ sales.jobs }}"
+    loop_control:
+      label: "{{ item.name }}"
+
+RETURN:
+  job:
+    description: The job.
+    type: dict
+    returned: when O(state) is not V(absent)
+    contains:
+      id:
+        description: The ID of the job.
+        type: str
+        returned: always
+        sample: 0C5A3C1E-8C3F-4A5C-9F6B-3F1E2D4C5B6A
+      name:
+        description: The name.
+        type: str
+        returned: always
+        sample: Nightly import
+      description:
+        description: The description.
+        type: str
+        returned: always
+        sample: Imports the orders
+      enabled:
+        description: Whether the schedules of the job start it.
+        type: bool
+        returned: always
+        sample: true
+      owner:
+        description: The login that owns the job. Null when it does not exist anymore.
+        type: str
+        returned: always
+        sample: sa
+      category:
+        description: The category.
+        type: str
+        returned: always
+        sample: "[Uncategorized (Local)]"
+      databases:
+        description: The databases that the T-SQL steps run in.
+        type: list
+        elements: str
+        returned: always
+        sample: [Sales]
+      running:
+        description: Whether the job runs now.
+        type: bool
+        returned: always
+        sample: false
+      last_outcome:
+        description: V(succeeded), V(failed), V(retried) or V(canceled). Null when the job never ran.
+        type: str
+        returned: always
+        sample: succeeded
+      last_run:
+        description: When the last completed run started, in the time of the server. Null when the job never ran.
+        type: str
+        returned: always
+        sample: "2026-12-29T01:00:00"
+      created:
+        description: When the job was created.
+        type: str
+        returned: always
+        sample: "2026-12-01T12:00:00"
+      modified:
+        description: When the job was last changed.
+        type: str
+        returned: always
+        sample: "2026-12-01T12:00:00"

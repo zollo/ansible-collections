@@ -1,0 +1,76 @@
+---
+- name: databases | Create, change and remove logins
+  lowlydba.sqlserver.login:
+    sql_instance: "{{ __mssql_config_instance }}"
+    sql_username: "{{ mssql_config_sql_username | default(omit) }}"
+    sql_password: "{{ mssql_config_sql_password | default(omit) }}"
+    login: "{{ item.name }}"
+    password: "{{ item.password | default(omit) }}"
+    enabled: "{{ item.enabled | default(omit) }}"
+    # Setting the password again on each run would report a change each time.
+    skip_password_reset: true
+    password_policy_enforced: "{{ item.password_policy | default(omit) }}"
+    password_expiration_enabled: "{{ item.password_expiration | default(omit) }}"
+    state: "{{ item.state | default('present') }}"
+  loop: "{{ mssql_config_logins }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: databases | Add the logins to server roles
+  lowlydba.sqlserver.login_role:
+    sql_instance: "{{ __mssql_config_instance }}"
+    sql_username: "{{ mssql_config_sql_username | default(omit) }}"
+    sql_password: "{{ mssql_config_sql_password | default(omit) }}"
+    login: "{{ item.0.name }}"
+    server_role: "{{ item.1 }}"
+  loop: "{{ mssql_config_logins | rejectattr('state', 'defined') | subelements('server_roles', skip_missing=True)
+            + mssql_config_logins | selectattr('state', 'defined') | selectattr('state', 'equalto', 'present')
+            | subelements('server_roles', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.0.name }}: {{ item.1 }}"
+
+- name: databases | Create, change and remove databases
+  lowlydba.sqlserver.database:
+    sql_instance: "{{ __mssql_config_instance }}"
+    sql_username: "{{ mssql_config_sql_username | default(omit) }}"
+    sql_password: "{{ mssql_config_sql_password | default(omit) }}"
+    database: "{{ item.name }}"
+    owner: "{{ item.owner | default(omit) }}"
+    recovery_model: "{{ item.recovery_model | default(omit) }}"
+    compatibility: "{{ item.compatibility | default(omit) }}"
+    data_file_path: "{{ item.data_path | default(omit) }}"
+    log_file_path: "{{ item.log_path | default(omit) }}"
+    state: "{{ item.state | default('present') }}"
+  loop: "{{ mssql_config_databases }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: databases | Create, change and remove users
+  lowlydba.sqlserver.user:
+    sql_instance: "{{ __mssql_config_instance }}"
+    sql_username: "{{ mssql_config_sql_username | default(omit) }}"
+    sql_password: "{{ mssql_config_sql_password | default(omit) }}"
+    database: "{{ item.database }}"
+    username: "{{ item.name }}"
+    login: "{{ item.login | default(item.name) }}"
+    default_schema: "{{ item.default_schema | default(omit) }}"
+    state: "{{ item.state | default('present') }}"
+  loop: "{{ mssql_config_users }}"
+  loop_control:
+    label: "{{ item.database }}: {{ item.name }}"
+
+- name: databases | Set the database roles of the users
+  lowlydba.sqlserver.user_role:
+    sql_instance: "{{ __mssql_config_instance }}"
+    sql_username: "{{ mssql_config_sql_username | default(omit) }}"
+    sql_password: "{{ mssql_config_sql_password | default(omit) }}"
+    database: "{{ item.database }}"
+    username: "{{ item.name }}"
+    roles:
+      set: "{{ item.roles }}"
+  loop: "{{ mssql_config_users }}"
+  loop_control:
+    label: "{{ item.database }}: {{ item.name }}"
+  when:
+    - item.roles is defined
+    - item.state | default('present') == 'present'

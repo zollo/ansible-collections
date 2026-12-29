@@ -1,0 +1,115 @@
+# Copyright: (c) 2019-2022, VMware, Inc.
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: database_snapshot
+  short_description: Create, remove and restore database snapshots
+  version_added: 1.0.0
+  description:
+    - Create and remove snapshots of a SQL Server database, and return a database to the state of a snapshot.
+  options:
+    database:
+      description:
+        - The database that the snapshot belongs to.
+      type: str
+      required: true
+    name:
+      description:
+        - The name of the snapshot.
+        - Required when O(state=present).
+        - With O(state=absent), leaving it out selects every snapshot of the database.
+        - With O(state=restored), leaving it out selects the latest snapshot.
+      type: str
+    path:
+      description:
+        - The folder on the server for the files of a new snapshot.
+        - The default is the folder of each data file.
+      type: str
+    force:
+      description:
+        - Whether to end the sessions in the database and its snapshots, which would block the restore or the removal.
+        - With O(state=restored), this also removes the other snapshots of the database. SQL Server requires that
+          before a restore.
+      type: bool
+      default: false
+    timeout:
+      description:
+        - How long creating or restoring may take, in seconds. V(0) means no limit.
+      type: int
+      default: 600
+    state:
+      description:
+        - V(present) creates the snapshot.
+        - V(absent) removes it.
+        - V(restored) returns the database to the snapshot, which discards all later changes. The snapshot itself
+          stays. This runs again each time, so it is not idempotent.
+      type: str
+      choices: [absent, present, restored]
+      default: present
+  notes:
+    - SQL Server cannot take snapshots of system databases, or of databases with memory-optimized tables.
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+    - zollo.mssql.connection
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: full
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.mssql.database_snapshot_info
+    - module: zollo.mssql.session
+    - module: lowlydba.sqlserver.restore
+
+EXAMPLES: |
+  - name: Take a snapshot before an upgrade
+    zollo.mssql.database_snapshot:
+      database: Sales
+      name: Sales_before_upgrade
+
+  - name: Return to the state before the upgrade
+    zollo.mssql.database_snapshot:
+      database: Sales
+      name: Sales_before_upgrade
+      state: restored
+      force: true
+
+  - name: Remove every snapshot of the database
+    zollo.mssql.database_snapshot:
+      database: Sales
+      state: absent
+
+RETURN:
+  snapshots:
+    description: The snapshots of the database after the change, the oldest first.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      name:
+        description: The name of the snapshot.
+        type: str
+        returned: always
+        sample: Sales_before_upgrade
+      database:
+        description: The database that the snapshot belongs to.
+        type: str
+        returned: always
+        sample: Sales
+      created:
+        description: When the snapshot was created, in the time of the server. Null for a new snapshot in check mode.
+        type: str
+        returned: always
+        sample: "2026-12-29T09:00:00"
+  restored_from:
+    description: The name of the snapshot that the database was restored from.
+    type: str
+    returned: when O(state=restored)
+    sample: Sales_before_upgrade

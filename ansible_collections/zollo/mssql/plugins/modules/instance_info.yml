@@ -1,0 +1,138 @@
+# Copyright: (c) 2019-2022, VMware, Inc.
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: instance_info
+  short_description: Get information about a SQL Server instance
+  version_added: 1.0.0
+  description:
+    - Get the version, the paths and the main settings of an instance.
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+    - zollo.mssql.connection
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.mssql.database_info
+    - module: lowlydba.sqlserver.instance_info
+
+EXAMPLES: |
+  - name: Get the version of SQL Server
+    zollo.mssql.instance_info:
+    register: sql
+
+  - name: Stop when the version is too old
+    ansible.builtin.assert:
+      that: sql.instance.version is version('16.0', '>=')
+
+RETURN:
+  instance:
+    description: The instance.
+    type: dict
+    returned: always
+    contains:
+      name:
+        description: The name of the server and the instance.
+        type: str
+        returned: always
+        sample: SQL01
+      computer_name:
+        description: The name of the computer, or of the failover cluster instance.
+        type: str
+        returned: always
+        sample: SQL01
+      instance_name:
+        description: The name of the instance.
+        type: str
+        returned: always
+        sample: MSSQLSERVER
+      edition:
+        description: The edition.
+        type: str
+        returned: always
+        sample: "Developer Edition (64-bit)"
+      version:
+        description: The build.
+        type: str
+        returned: always
+        sample: 16.0.4185.3
+      product_level:
+        description: V(RTM), or the service pack.
+        type: str
+        returned: always
+        sample: RTM
+      update_level:
+        description: The cumulative update. Null when none is installed.
+        type: str
+        returned: always
+        sample: CU17
+      update_reference:
+        description: The knowledge base article of the update.
+        type: str
+        returned: always
+        sample: KB5048038
+      collation:
+        description: The default collation.
+        type: str
+        returned: always
+        sample: SQL_Latin1_General_CP1_CI_AS
+      clustered:
+        description: Whether it is a failover cluster instance.
+        type: bool
+        returned: always
+        sample: false
+      availability_groups_enabled:
+        description: Whether Always On availability groups are enabled.
+        type: bool
+        returned: always
+        sample: false
+      windows_authentication_only:
+        description: Whether SQL Server authentication is off.
+        type: bool
+        returned: always
+        sample: false
+      data_path:
+        description: The default folder for data files.
+        type: str
+        returned: always
+        sample: M:\Data\
+      log_path:
+        description: The default folder for log files.
+        type: str
+        returned: always
+        sample: L:\Log\
+      backup_path:
+        description: The default folder for backups.
+        type: str
+        returned: always
+        sample: W:\Backup
+      error_log:
+        description: The error log.
+        type: str
+        returned: always
+        sample: C:\SQL\Log\ERRORLOG
+      started:
+        description: When the instance started, in the time of the server.
+        type: str
+        returned: always
+        sample: "2026-12-29T09:00:00"
+      cpu_count:
+        description: The number of logical processors.
+        type: int
+        returned: always
+        sample: 8
+      memory_mb:
+        description: The memory of the computer in megabytes.
+        type: int
+        returned: always
+        sample: 32768

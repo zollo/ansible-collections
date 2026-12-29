@@ -1,0 +1,104 @@
+# Copyright: (c) 2019-2022, VMware, Inc.
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: session
+  short_description: End the sessions in a SQL Server database
+  version_added: 1.0.0
+  description:
+    - End the user sessions in a database, for example before a restore.
+    - Clients can connect again at once. Set the database to single-user mode to prevent that.
+  options:
+    database:
+      description:
+        - The database.
+      type: str
+      required: true
+    login:
+      description:
+        - Only end the sessions of these logins.
+      type: list
+      elements: str
+    exclude_login:
+      description:
+        - Do not end the sessions of these logins.
+      type: list
+      elements: str
+    timeout:
+      description:
+        - How long to wait until the transactions of the sessions are rolled back, in seconds.
+      type: int
+      default: 60
+    state:
+      description:
+        - V(absent) ends the sessions.
+      type: str
+      choices: [absent]
+      default: absent
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+    - zollo.mssql.connection
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.mssql.session_info
+
+EXAMPLES: |
+  - name: End every session except those of the backup software
+    zollo.mssql.session:
+      database: Sales
+      exclude_login: [backup]
+      state: absent
+
+RETURN:
+  sessions:
+    description: The sessions that the module ended. In check mode, those that it would end.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      session_id:
+        description: The ID of the session.
+        type: int
+        returned: always
+        sample: 61
+      login_name:
+        description: The login.
+        type: str
+        returned: always
+        sample: reporting
+      host_name:
+        description: The computer of the client.
+        type: str
+        returned: always
+        sample: WEB01
+      program_name:
+        description: The program of the client.
+        type: str
+        returned: always
+        sample: Reports
+      status:
+        description: The status, such as V(running) or V(sleeping).
+        type: str
+        returned: always
+        sample: sleeping
+      login_time:
+        description: When the session started, in the time of the server.
+        type: str
+        returned: always
+        sample: "2026-12-29T09:00:00"
+      last_statement:
+        description: The last batch that the client sent.
+        type: str
+        returned: always
+        sample: SELECT 1

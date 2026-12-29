@@ -1,0 +1,175 @@
+# Copyright: (c) 2019-2022, VMware, Inc.
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: database_info
+  short_description: Get the databases of a SQL Server instance
+  version_added: 1.0.0
+  description:
+    - Get databases with their settings, last backups and users.
+    - It leaves out database snapshots. Use M(zollo.mssql.database_snapshot_info) for those.
+  options:
+    name:
+      description:
+        - Only return the databases with these names, including system databases.
+      type: list
+      elements: str
+    include_system:
+      description:
+        - Whether to return the system databases, such as V(master).
+      type: bool
+      default: false
+    recovery_model:
+      description:
+        - Only return the databases with this recovery model.
+      type: str
+      choices: [bulk_logged, full, simple]
+    status:
+      description:
+        - Only return the databases with one of these states.
+      type: list
+      elements: str
+      choices: [emergency, offline, online, recovering, recovery_pending, restoring, suspect]
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+    - zollo.mssql.connection
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.mssql.instance_info
+    - module: lowlydba.sqlserver.database
+
+EXAMPLES: |
+  - name: Get the databases that need log backups
+    zollo.mssql.database_info:
+      recovery_model: full
+      status: [online]
+    register: full
+
+  - name: Show the ones that never had one
+    ansible.builtin.debug:
+      msg: "{{ full.databases | selectattr('last_log_backup', 'none') | map(attribute='name') }}"
+
+RETURN:
+  databases:
+    description: The databases, sorted by name.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      name:
+        description: The name of the database.
+        type: str
+        returned: always
+        sample: Sales
+      status:
+        description: The state.
+        type: str
+        returned: always
+        sample: online
+      recovery_model:
+        description: The recovery model.
+        type: str
+        returned: always
+        sample: full
+      compatibility_level:
+        description: The compatibility level.
+        type: int
+        returned: always
+        sample: 160
+      collation:
+        description: The collation. Null when the database is not online.
+        type: str
+        returned: always
+        sample: SQL_Latin1_General_CP1_CI_AS
+      owner:
+        description: The login that owns the database.
+        type: str
+        returned: always
+        sample: sa
+      created:
+        description: When the database was created, in the time of the server.
+        type: str
+        returned: always
+        sample: "2026-12-29T09:00:00"
+      read_only:
+        description: Whether the database is read-only.
+        type: bool
+        returned: always
+        sample: false
+      cdc_enabled:
+        description: Whether change data capture is on.
+        type: bool
+        returned: always
+        sample: false
+      query_store_enabled:
+        description: Whether the query store is on.
+        type: bool
+        returned: always
+        sample: true
+      system:
+        description: Whether it is a system database.
+        type: bool
+        returned: always
+        sample: false
+      accessible:
+        description: Whether the database is online and the login has access to it.
+        type: bool
+        returned: always
+        sample: true
+      size_mb:
+        description: The size of the data and log files in megabytes.
+        type: float
+        returned: always
+        sample: 16.0
+      sessions:
+        description: The number of user sessions in the database.
+        type: int
+        returned: always
+        sample: 3
+      last_full_backup:
+        description: When the last full backup finished. Null when there is none.
+        type: str
+        returned: always
+        sample: "2026-12-29T01:00:00"
+      last_differential_backup:
+        description: When the last differential backup finished. Null when there is none.
+        type: str
+        returned: always
+        sample: "2026-12-29T07:00:00"
+      last_log_backup:
+        description: When the last log backup finished. Null when there is none.
+        type: str
+        returned: always
+        sample: "2026-12-29T08:45:00"
+      log_shipping_role:
+        description: V(primary) or V(secondary). Null when the database does not take part in log shipping.
+        type: str
+        returned: always
+        sample: primary
+      users:
+        description: The users, without built-in ones. Empty when the database is not accessible.
+        type: list
+        elements: dict
+        returned: always
+        contains:
+          name:
+            description: The name of the user.
+            type: str
+            returned: always
+            sample: reporting
+          login:
+            description: The login of the user. Null when there is none.
+            type: str
+            returned: always
+            sample: reporting

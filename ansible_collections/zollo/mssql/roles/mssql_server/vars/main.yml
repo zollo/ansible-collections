@@ -1,0 +1,6 @@
+---
+__mssql_server_service: >-
+  {{ 'MSSQLSERVER' if mssql_server_instance_name | upper == 'MSSQLSERVER' else 'MSSQL$' ~ mssql_server_instance_name }}
+__mssql_server_agent_service: >-
+  {{ 'SQLSERVERAGENT' if mssql_server_instance_name | upper == 'MSSQLSERVER'
+     else 'SQLAgent$' ~ mssql_server_instance_name }}

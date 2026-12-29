@@ -1,0 +1,179 @@
+# Copyright: (c) 2019-2022, VMware, Inc.
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: backup_info
+  short_description: Read the header of a SQL Server backup file
+  version_added: 1.0.0
+  description:
+    - Get what a backup file contains, without restoring it.
+    - SQL Server itself reads the file, so its service account needs access to it.
+  options:
+    path:
+      description:
+        - The backup file, as the server sees it.
+        - A path that is not absolute is relative to the default backup folder of the instance.
+      type: str
+      required: true
+    timeout:
+      description:
+        - How long reading may take, in seconds. V(0) means no limit.
+      type: int
+      default: 600
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+    - zollo.mssql.connection
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: lowlydba.sqlserver.backup
+    - module: lowlydba.sqlserver.restore
+
+EXAMPLES: |
+  - name: Read the latest backup
+    zollo.mssql.backup_info:
+      path: Sales.bak
+    register: file
+
+  - name: Stop when the backup is older than a day
+    ansible.builtin.assert:
+      that: file.backups[-1].age_hours < 24
+
+RETURN:
+  path:
+    description: The full path of the backup file.
+    type: str
+    returned: always
+    sample: W:\Backup\Sales.bak
+  backups:
+    description: The backups in the file, the oldest first.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      position:
+        description: The position in the file.
+        type: int
+        returned: always
+        sample: 1
+      name:
+        description: The name of the backup. Null when it has none.
+        type: str
+        returned: always
+        sample: Sales full
+      type:
+        description: The type, such as V(full), V(differential) or V(log).
+        type: str
+        returned: always
+        sample: full
+      database:
+        description: The name of the database.
+        type: str
+        returned: always
+        sample: Sales
+      server:
+        description: The instance that wrote the backup.
+        type: str
+        returned: always
+        sample: SQL01
+      version:
+        description: The version of SQL Server that wrote the backup.
+        type: str
+        returned: always
+        sample: 16.0.4185
+      recovery_model:
+        description: The recovery model of the database.
+        type: str
+        returned: always
+        sample: full
+      started:
+        description: When the backup started.
+        type: str
+        returned: always
+        sample: "2026-12-29T01:00:00"
+      finished:
+        description: When the backup finished.
+        type: str
+        returned: always
+        sample: "2026-12-29T01:05:00"
+      age_hours:
+        description: The time since the backup finished, in hours.
+        type: float
+        returned: always
+        sample: 8.5
+      size_mb:
+        description: The size of the backup in megabytes.
+        type: float
+        returned: always
+        sample: 512.0
+      compressed_size_mb:
+        description: The size in the file in megabytes.
+        type: float
+        returned: always
+        sample: 96.4
+      copy_only:
+        description: Whether it is a copy-only backup.
+        type: bool
+        returned: always
+        sample: false
+      damaged:
+        description: Whether SQL Server found damage when it wrote the backup.
+        type: bool
+        returned: always
+        sample: false
+      checksums:
+        description: Whether the backup has checksums.
+        type: bool
+        returned: always
+        sample: true
+      encrypted:
+        description: Whether the backup is encrypted.
+        type: bool
+        returned: always
+        sample: false
+      first_lsn:
+        description: The first log sequence number.
+        type: str
+        returned: always
+        sample: "37000000049600001"
+      last_lsn:
+        description: The last log sequence number.
+        type: str
+        returned: always
+        sample: "37000000052000001"
+      files:
+        description: The files of the database.
+        type: list
+        elements: dict
+        returned: always
+        contains:
+          name:
+            description: The logical name.
+            type: str
+            returned: always
+            sample: Sales
+          path:
+            description: The path when the backup was written.
+            type: str
+            returned: always
+            sample: M:\Data\Sales.mdf
+          type:
+            description: V(data), V(log), V(filestream) or V(full_text).
+            type: str
+            returned: always
+            sample: data
+          size_mb:
+            description: The size in megabytes.
+            type: float
+            returned: always
+            sample: 1024.0

@@ -1,0 +1,69 @@
+# Copyright: (c) 2019-2022, VMware, Inc.
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: database_snapshot_info
+  short_description: Get the database snapshots of a SQL Server instance
+  version_added: 1.0.0
+  description:
+    - Get database snapshots, the oldest first.
+  options:
+    database:
+      description:
+        - Only return the snapshots of this database.
+      type: str
+    name:
+      description:
+        - Only return the snapshot with this name.
+      type: str
+    max_age:
+      description:
+        - Only return snapshots that are at most this many hours old.
+      type: int
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+    - zollo.mssql.connection
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.mssql.database_snapshot
+
+EXAMPLES: |
+  - name: Get the snapshots from today
+    zollo.mssql.database_snapshot_info:
+      database: Sales
+      max_age: 24
+    register: recent
+
+RETURN:
+  snapshots:
+    description: The snapshots.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      name:
+        description: The name of the snapshot.
+        type: str
+        returned: always
+        sample: Sales_before_upgrade
+      database:
+        description: The database that the snapshot belongs to.
+        type: str
+        returned: always
+        sample: Sales
+      created:
+        description: When the snapshot was created, in the time of the server.
+        type: str
+        returned: always
+        sample: "2026-12-29T09:00:00"

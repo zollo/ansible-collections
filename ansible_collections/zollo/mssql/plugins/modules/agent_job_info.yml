@@ -1,0 +1,146 @@
+# Copyright: (c) 2019-2022, VMware, Inc.
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: agent_job_info
+  short_description: Get SQL Server Agent jobs
+  version_added: 1.0.0
+  description:
+    - Get the jobs of SQL Server Agent with their last outcome, and the scripts that create them.
+  requirements:
+    - The C(dbatools) PowerShell module, version 2.0.0 or later, for O(script=true)
+  options:
+    name:
+      description:
+        - Only return the jobs with these names. The wildcards V(*) and V(?) work.
+      type: list
+      elements: str
+    database:
+      description:
+        - Only return the jobs with a T-SQL step that runs in this database.
+      type: str
+    category:
+      description:
+        - Only return the jobs in these categories.
+      type: list
+      elements: str
+    exclude_category:
+      description:
+        - Do not return the jobs in these categories.
+      type: list
+      elements: str
+    enabled:
+      description:
+        - Only return the jobs that are enabled, or only those that are not.
+      type: bool
+    script:
+      description:
+        - Whether to return the T-SQL that creates each job.
+        - This needs C(dbatools).
+      type: bool
+      default: false
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+    - zollo.mssql.connection
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.mssql.agent_job
+    - module: lowlydba.sqlserver.agent_job
+
+EXAMPLES: |
+  - name: Get the jobs of a database
+    zollo.mssql.agent_job_info:
+      database: Sales
+      exclude_category: [Log Shipping]
+      script: true
+    register: sales
+
+  - name: Keep the scripts on the host
+    ansible.windows.win_copy:
+      content: "{{ sales.jobs | map(attribute='script') | join('\r\nGO\r\n') }}"
+      dest: W:\Backup\sales-jobs.sql
+
+RETURN:
+  jobs:
+    description: The jobs, sorted by name.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      id:
+        description: The ID of the job.
+        type: str
+        returned: always
+        sample: 0C5A3C1E-8C3F-4A5C-9F6B-3F1E2D4C5B6A
+      name:
+        description: The name.
+        type: str
+        returned: always
+        sample: Nightly import
+      description:
+        description: The description.
+        type: str
+        returned: always
+        sample: Imports the orders
+      enabled:
+        description: Whether the schedules of the job start it.
+        type: bool
+        returned: always
+        sample: true
+      owner:
+        description: The login that owns the job. Null when it does not exist anymore.
+        type: str
+        returned: always
+        sample: sa
+      category:
+        description: The category.
+        type: str
+        returned: always
+        sample: "[Uncategorized (Local)]"
+      databases:
+        description: The databases that the T-SQL steps run in.
+        type: list
+        elements: str
+        returned: always
+        sample: [Sales]
+      running:
+        description: Whether the job runs now.
+        type: bool
+        returned: always
+        sample: false
+      last_outcome:
+        description: V(succeeded), V(failed), V(retried) or V(canceled). Null when the job never ran.
+        type: str
+        returned: always
+        sample: succeeded
+      last_run:
+        description: When the last completed run started, in the time of the server. Null when the job never ran.
+        type: str
+        returned: always
+        sample: "2026-12-29T01:00:00"
+      created:
+        description: When the job was created.
+        type: str
+        returned: always
+        sample: "2026-12-01T12:00:00"
+      modified:
+        description: When the job was last changed.
+        type: str
+        returned: always
+        sample: "2026-12-01T12:00:00"
+      script:
+        description: The T-SQL that creates the job.
+        type: str
+        returned: when O(script=true)
+        sample: EXEC msdb.dbo.sp_add_job @job_name=N'Nightly import'

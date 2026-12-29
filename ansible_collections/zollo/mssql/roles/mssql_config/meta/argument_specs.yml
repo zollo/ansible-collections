@@ -1,0 +1,142 @@
+---
+argument_specs:
+  main:
+    short_description: Configure an instance of Microsoft SQL Server
+    description:
+      - Set the options of an instance, and manage its logins, databases and users.
+      - The role connects to SQL Server on the host itself.
+    author:
+      - Joe Zollo (@zollo)
+    version_added: 1.0.0
+    options:
+      mssql_config_instance_name:
+        description: The name of the instance. V(MSSQLSERVER) is the default instance.
+        type: str
+        default: MSSQLSERVER
+      mssql_config_sql_username:
+        description: The login for SQL Server authentication. Without it, the role uses Windows authentication.
+        type: str
+      mssql_config_sql_password:
+        description: The password of that login.
+        type: str
+      mssql_config_trust_certificate:
+        description:
+          - Whether to accept a certificate that the host does not trust, such as the one SQL Server creates by itself.
+          - The role saves this in the settings of C(dbatools), for the account that runs the tasks.
+        type: bool
+        default: true
+      mssql_config_settings:
+        description:
+          - The settings of C(sp_configure) to change, by the names that C(dbatools) uses.
+          - Run C(Get-DbaSpConfigure) to see the names.
+        type: dict
+        default: {}
+      mssql_config_max_memory_percent:
+        description: The part of the memory of the server that SQL Server may use, in percent.
+        type: int
+      mssql_config_trace_flags:
+        description: The trace flags that SQL Server starts with. The role removes others.
+        type: list
+        elements: int
+      mssql_config_restart:
+        description:
+          - Whether to restart SQL Server when the trace flags change.
+          - Without that, they apply after the next restart.
+        type: bool
+        default: false
+      mssql_config_error_log_count:
+        description: How many old error logs to keep.
+        type: int
+        default: 6
+      mssql_config_telemetry:
+        description: Whether SQL Server sends usage data and error reports to Microsoft.
+        type: bool
+        default: true
+      mssql_config_logins:
+        description: The logins.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description: The name of the login.
+            type: str
+            required: true
+          password:
+            description: The password of a new login. The role does not change it later. Windows logins have none.
+            type: str
+          enabled:
+            description: Whether the login can connect.
+            type: bool
+          password_policy:
+            description: Whether the password has to follow the policy of Windows.
+            type: bool
+          password_expiration:
+            description: Whether the password expires.
+            type: bool
+          server_roles:
+            description: The server roles to add the login to. The role does not remove it from others.
+            type: list
+            elements: str
+          state:
+            description: Whether the login exists.
+            type: str
+            choices: [present, absent]
+      mssql_config_databases:
+        description: The databases.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description: The name of the database.
+            type: str
+            required: true
+          owner:
+            description: The login that owns the database.
+            type: str
+          recovery_model:
+            description: The recovery model.
+            type: str
+            choices: [Full, Simple, BulkLogged]
+          compatibility:
+            description: The compatibility level, such as V(Version160).
+            type: str
+          data_path:
+            description: The folder for the data files of a new database.
+            type: str
+          log_path:
+            description: The folder for the log files of a new database.
+            type: str
+          state:
+            description: Whether the database exists. V(absent) deletes it with its data.
+            type: str
+            choices: [present, absent]
+      mssql_config_users:
+        description: The database users.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description: The name of the user.
+            type: str
+            required: true
+          database:
+            description: The database of the user.
+            type: str
+            required: true
+          login:
+            description: The login of the user. The default is the login with the same name.
+            type: str
+          default_schema:
+            description: The default schema.
+            type: str
+          roles:
+            description: The database roles of the user. The role removes it from others.
+            type: list
+            elements: str
+          state:
+            description: Whether the user exists.
+            type: str
+            choices: [present, absent]

@@ -1,0 +1,86 @@
+# Copyright: (c) 2019-2022, VMware, Inc.
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: query
+  short_description: Run T-SQL and return the results
+  version_added: 1.0.0
+  description:
+    - Run a query or a script on SQL Server, and return the rows of every result set.
+    - The module cannot know what a script does. It reports a change each time unless you set O(read_only).
+  options:
+    database:
+      description:
+        - The database to run the script in.
+      type: str
+      default: master
+    query:
+      description:
+        - The T-SQL to run. A line with only C(GO) separates batches.
+        - Exactly one of O(query) and O(path) is required.
+      type: str
+    path:
+      description:
+        - A file on the Windows host with the T-SQL to run, instead of O(query).
+      type: path
+    parameters:
+      description:
+        - Values for the parameters in the script, without the V(@) in their names.
+        - Use them instead of a template for values, so that a quote in a value cannot change the script.
+        - Every batch gets all of them.
+      type: dict
+      default: {}
+    read_only:
+      description:
+        - Your promise that the script changes nothing.
+        - The module then reports no change, and runs the script in check mode too. It does not check the script.
+      type: bool
+      default: false
+    timeout:
+      description:
+        - How long a batch may run, in seconds. V(0) means no limit.
+      type: int
+      default: 60
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+    - zollo.mssql.connection
+  attributes:
+    check_mode:
+      support: partial
+      details: Runs the script only when O(read_only=true).
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: community.general.mssql_script
+    - module: lowlydba.sqlserver.install_script
+
+EXAMPLES: |
+  - name: Look for a login
+    zollo.mssql.query:
+      query: SELECT name, create_date FROM sys.server_principals WHERE name = @login
+      parameters:
+        login: reporting
+      read_only: true
+    register: login
+
+  - name: Run a script that is on the host
+    zollo.mssql.query:
+      sql_instance: localhost\REPORTS
+      database: Sales
+      path: C:\Scripts\upgrade.sql
+      timeout: 600
+
+RETURN:
+  results:
+    description: One list for each result set, with a dictionary for each row. Binary values are in Base64.
+    type: list
+    elements: list
+    returned: always
+    sample: [[{name: Sales, database_id: 5}]]

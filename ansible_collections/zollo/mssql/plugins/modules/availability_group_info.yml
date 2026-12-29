@@ -1,0 +1,131 @@
+# Copyright: (c) 2019-2022, VMware, Inc.
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: availability_group_info
+  short_description: Get Always On availability groups
+  version_added: 1.0.0
+  description:
+    - Get the availability groups of an instance with their replicas and databases.
+    - Connect to the primary replica, or to the listener. A secondary replica only knows its own state.
+  requirements:
+    - SQL Server 2017 or later
+  options:
+    name:
+      description:
+        - Only return the availability group with this name.
+      type: str
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+    - zollo.mssql.connection
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.mssql.availability_group_sync
+    - module: lowlydba.sqlserver.availability_group
+
+EXAMPLES: |
+  - name: Find the primary replica
+    zollo.mssql.availability_group_info:
+      sql_instance: ag1.example.com
+      name: AG1
+    register: ag
+
+  - name: Show it
+    ansible.builtin.debug:
+      var: ag.availability_groups[0].primary_replica
+
+RETURN:
+  availability_groups:
+    description: The availability groups, sorted by name.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      id:
+        description: The ID of the group.
+        type: str
+        returned: always
+        sample: 6B9E0C0E-7B0A-4C5E-9A44-0B5F5D7C1A2B
+      name:
+        description: The name.
+        type: str
+        returned: always
+        sample: AG1
+      cluster_type:
+        description: V(wsfc), V(external) or V(none).
+        type: str
+        returned: always
+        sample: wsfc
+      primary_replica:
+        description: The instance that is the primary replica.
+        type: str
+        returned: always
+        sample: SQL01
+      health:
+        description: The synchronization health.
+        type: str
+        returned: always
+        sample: healthy
+      listener:
+        description: The DNS name of the listener. Null when there is none.
+        type: str
+        returned: always
+        sample: ag1
+      databases:
+        description: The databases in the group.
+        type: list
+        elements: str
+        returned: always
+        sample: [Sales]
+      replicas:
+        description: The replicas, sorted by name.
+        type: list
+        elements: dict
+        returned: always
+        contains:
+          name:
+            description: The instance.
+            type: str
+            returned: always
+            sample: SQL02
+          role:
+            description: V(primary) or V(secondary). Null when it is not known.
+            type: str
+            returned: always
+            sample: secondary
+          availability_mode:
+            description: The availability mode.
+            type: str
+            returned: always
+            sample: synchronous_commit
+          failover_mode:
+            description: The failover mode.
+            type: str
+            returned: always
+            sample: automatic
+          connection:
+            description: V(connected) or V(disconnected). Null when it is not known.
+            type: str
+            returned: always
+            sample: connected
+          health:
+            description: The synchronization health. Null when it is not known.
+            type: str
+            returned: always
+            sample: healthy
+          endpoint_url:
+            description: The address of the endpoint.
+            type: str
+            returned: always
+            sample: "TCP://sql02.example.com:5022"

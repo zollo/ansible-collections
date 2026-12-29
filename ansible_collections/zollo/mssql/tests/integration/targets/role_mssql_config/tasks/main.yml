@@ -1,0 +1,83 @@
+---
+- name: Test the role
+  module_defaults:
+    group/zollo.mssql.mssql:
+      trust_certificate: true
+  vars:
+    mssql_config_max_memory_percent: 50
+    mssql_config_settings:
+      CostThresholdForParallelism: 50
+    mssql_config_trace_flags: [3226]
+    mssql_config_restart: true
+    mssql_config_error_log_count: 14
+    mssql_config_telemetry: false
+    mssql_config_logins:
+      - name: reporting
+        password: "{{ ansible_password }}"
+        server_roles: [dbcreator]
+    mssql_config_databases:
+      - name: RoleTest
+        recovery_model: Simple
+        owner: sa
+    mssql_config_users:
+      - name: reporting
+        database: RoleTest
+        roles: [db_datareader]
+  block:
+    - name: Remove what an earlier run left behind
+      zollo.mssql.query: &cleanup
+        query: |
+          DROP DATABASE IF EXISTS RoleTest;
+          IF SUSER_ID('reporting') IS NOT NULL DROP LOGIN reporting;
+
+    - name: Remove its trace flags
+      ansible.windows.win_dsc: &no_flags
+        resource_name: SqlTraceFlag
+        InstanceName: MSSQLSERVER
+        TraceFlagsToExclude: [3226]
+        RestartService: true
+
+    - name: Run the role
+      ansible.builtin.include_role:
+        name: zollo.mssql.mssql_config
+
+    - name: Get the result
+      zollo.mssql.query:
+        database: RoleTest
+        query: |
+          SELECT CAST(value_in_use AS int) AS value FROM sys.configurations
+          WHERE name IN ('cost threshold for parallelism', 'max server memory (MB)') ORDER BY name;
+          SELECT IS_SRVROLEMEMBER('dbcreator', 'reporting') AS creator;
+          SELECT recovery_model_desc AS model, SUSER_SNAME(owner_sid) AS owner FROM sys.databases
+          WHERE name = 'RoleTest';
+          SELECT USER_NAME(role_principal_id) AS role FROM sys.database_role_members
+          WHERE member_principal_id = USER_ID('reporting');
+          DBCC TRACESTATUS(3226) WITH NO_INFOMSGS;
+        read_only: true
+      register: result
+
+    - name: Get the registry
+      ansible.windows.win_reg_stat:
+        path: HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\MSSQL16.MSSQLSERVER\{{ item.key }}
+        name: "{{ item.name }}"
+      loop:
+        - {key: MSSQLServer, name: NumErrorLogs}
+        - {key: CPE, name: CustomerFeedback}
+      register: registry
+
+    - name: Check the result
+      ansible.builtin.assert:
+        that:
+          - result.results[0][0].value == 50
+          - result.results[0][1].value > 2000
+          - result.results[1][0].creator == 1
+          - "result.results[2] == [{'model': 'SIMPLE', 'owner': 'sa'}]"
+          - "result.results[3] == [{'role': 'db_datareader'}]"
+          - result.results[4][0].Global == 1
+          - registry.results | map(attribute='value') == [14, 0]
+  always:
+    - name: Remove the test objects
+      zollo.mssql.query: *cleanup
+
+    - name: Remove the trace flags
+      ansible.windows.win_dsc: *no_flags

@@ -1,0 +1,14 @@
+---
+- name: absent | Remove SQL Server
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/uninstall.ps1') }}"
+    parameters:
+      InstanceName: "{{ mssql_server_instance_name }}"
+      TempdbPath: "{{ mssql_server_tempdb_path | default('') }}"
+    error_action: stop
+  register: __mssql_server_removal
+
+- name: absent | Restart to complete the removal
+  ansible.windows.win_reboot:
+    reboot_timeout: "{{ mssql_server_reboot_timeout }}"
+  when: __mssql_server_removal.result.reboot_required
