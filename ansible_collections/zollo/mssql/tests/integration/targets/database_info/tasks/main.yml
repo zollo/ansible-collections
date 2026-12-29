@@ -6,6 +6,18 @@
   vars:
     database: "Test's ]db"
   block:
+    # The new database must not show the backups of this one.
+    - name: Back up an earlier database with the same name
+      zollo.mssql.query:
+        query: |
+          BACKUP DATABASE [Test's ]]db] TO DISK = 'NUL';
+          BACKUP LOG [Test's ]]db] TO DISK = 'NUL';
+          WAITFOR DELAY '00:00:02';
+
+    - name: Create the database again
+      ansible.builtin.include_role:
+        name: setup_database
+
     - name: Back the database up
       zollo.mssql.query:
         query: BACKUP DATABASE @database TO DISK = 'NUL'

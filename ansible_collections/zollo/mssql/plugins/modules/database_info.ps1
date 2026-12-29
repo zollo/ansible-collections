@@ -25,6 +25,7 @@ $spec = @{
 $module = [Ansible.Basic.AnsibleModule]::Create($args, $spec, @(Get-MssqlSpec))
 $ErrorActionPreference = 'Stop'
 
+# The history can have backups of an earlier database with the same name, from before this one was created.
 $query = @'
 SELECT d.name, LOWER(d.state_desc) AS status, LOWER(d.recovery_model_desc) AS recovery_model,
     d.compatibility_level, d.collation_name AS collation, SUSER_SNAME(d.owner_sid) AS owner, d.create_date AS created,
@@ -35,11 +36,11 @@ SELECT d.name, LOWER(d.state_desc) AS status, LOWER(d.recovery_model_desc) AS re
     (SELECT COUNT(*) FROM sys.dm_exec_sessions AS s
         WHERE s.database_id = d.database_id AND s.is_user_process = 1 AND s.session_id <> @@SPID) AS sessions,
     (SELECT MAX(backup_finish_date) FROM msdb.dbo.backupset AS b
-        WHERE b.database_name = d.name AND b.type = 'D') AS last_full_backup,
+        WHERE b.database_name = d.name AND b.type = 'D' AND b.backup_finish_date >= d.create_date) AS last_full_backup,
     (SELECT MAX(backup_finish_date) FROM msdb.dbo.backupset AS b
-        WHERE b.database_name = d.name AND b.type = 'I') AS last_differential_backup,
+        WHERE b.database_name = d.name AND b.type = 'I' AND b.backup_finish_date >= d.create_date) AS last_differential_backup,
     (SELECT MAX(backup_finish_date) FROM msdb.dbo.backupset AS b
-        WHERE b.database_name = d.name AND b.type = 'L') AS last_log_backup,
+        WHERE b.database_name = d.name AND b.type = 'L' AND b.backup_finish_date >= d.create_date) AS last_log_backup,
     CASE WHEN EXISTS (SELECT * FROM msdb.dbo.log_shipping_primary_databases AS p WHERE p.primary_database = d.name)
             THEN 'primary'
         WHEN EXISTS (SELECT * FROM msdb.dbo.log_shipping_secondary_databases AS s WHERE s.secondary_database = d.name)

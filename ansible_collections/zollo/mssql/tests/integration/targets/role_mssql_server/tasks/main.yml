@@ -50,3 +50,9 @@
         name: MSSQL$THIRD
       register: service
       failed_when: service.exists
+
+    - name: Look for files that would block a new installation
+      ansible.windows.win_find:
+        paths: C:\Third\TempDB
+      register: files
+      failed_when: files.matched > 0

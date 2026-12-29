@@ -59,7 +59,11 @@ argument_specs:
         description: The default folder for backups.
         type: str
       mssql_server_tempdb_path:
-        description: The folder for tempdb.
+        description:
+          - The folder for tempdb.
+          - With O(mssql_server_state=absent), the role deletes the files of tempdb there.
+          - They would block a new installation.
+          - Do not share the folder between instances.
         type: str
       mssql_server_update_path:
         description: A folder with a cumulative update that setup installs together with a new instance.

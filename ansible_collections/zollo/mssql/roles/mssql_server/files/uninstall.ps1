@@ -1,5 +1,5 @@
 [CmdletBinding(SupportsShouldProcess)]
-Param ([String]$InstanceName)
+Param ([String]$InstanceName, [String]$TempdbPath)
 
 $Ansible.Changed = $false
 $Ansible.Result = @{ reboot_required = $false }
@@ -22,5 +22,12 @@ $arguments = '/ACTION=Uninstall', '/Q', '/FEATURES=SQLENGINE', "/INSTANCENAME=$I
 $process = Start-Process -FilePath $setup.FullName -ArgumentList $arguments -Wait -PassThru
 if ($process.ExitCode -notin 0, 3010) {
     throw "Setup failed with the exit code $($process.ExitCode). See the logs under ${folder}Log"
+}
+
+# Setup leaves these files, and refuses to install an instance where they are. They hold nothing to keep.
+if ($TempdbPath -and (Test-Path -LiteralPath $TempdbPath)) {
+    Get-ChildItem -LiteralPath $TempdbPath -File |
+        Where-Object { $_.Name -match '^(tempdb.*\.[mn]df|templog.*\.ldf)$' } |
+        Remove-Item -Force
 }
 $Ansible.Result.reboot_required = $process.ExitCode -eq 3010

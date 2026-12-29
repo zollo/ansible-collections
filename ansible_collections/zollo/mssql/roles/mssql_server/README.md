@@ -68,7 +68,9 @@ mssql_server_setup_options:
   `microsoft.ad.user` and `lowlydba.sqlserver.spn`.
 
 The role is idempotent. It supports check mode, except on a host without `SqlServerDsc`, where Windows cannot check
-the instance. To roll back, run it with `mssql_server_state: absent`, which keeps the database files.
+the instance. To roll back, run it with `mssql_server_state: absent`, which keeps the
+database files. It deletes the files of tempdb in `mssql_server_tempdb_path`, because they would block a new installation. Do
+not share that folder between instances.
 
 ## License
 
