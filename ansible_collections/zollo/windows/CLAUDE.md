@@ -36,9 +36,10 @@ names sort after it. A target can be run alone by its name.
 - Do not give a target the name of a role. `ansible-test` would run the role instead of the target, and pass.
 - `fsx_share` tests against a PowerShell endpoint on the server that stands in for Amazon FSx.
 - `cluster` uses one node, with shared disks from an iSCSI target on the server itself.
-- `wsus_role` downloads the product list of Microsoft Update, which can take half an hour.
+- `wsus_catalog` downloads the product list of Microsoft Update, which takes up to an hour or more. It only runs with
+  `--allow-unstable`, and CI leaves it out. Run it when you change `catalog.ps1` of the `wsus` role.
 
-On WSL, the server sometimes hangs during a restart, with one processor at 100%. Stop its container, start it again and
-repeat the target.
+Windows sometimes hangs during a restart when the host is a virtual machine, as on WSL and in GitHub Actions. Keep
+`python tests/integration/server/watch.py` running next to the tests, as CI does. It resets the server then.
 
 CI runs them in the `Windows` workflow when this collection changes.

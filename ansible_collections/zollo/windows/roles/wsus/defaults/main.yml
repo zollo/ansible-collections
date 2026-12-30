@@ -32,7 +32,7 @@ wsus_approval_rules: []
 #   groups: [Servers]
 
 # WSUS downloads the list of products and classifications before it can select any. This is how long to wait.
-wsus_catalog_timeout: 3600
+wsus_catalog_timeout: 7200
 
 # wsus_email:
 #   smtp_host: smtp.example.com

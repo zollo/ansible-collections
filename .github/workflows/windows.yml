@@ -18,7 +18,7 @@ concurrency:
 jobs:
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 180
     defaults:
       run:
         working-directory: ansible_collections/zollo/windows
@@ -36,5 +36,8 @@ jobs:
           git+https://github.com/ansible-collections/microsoft.ad.git,1.12.1
       - name: Start the server
         run: python tests/integration/server/start.py
+      # Windows sometimes hangs during a restart here.
       - name: Integration tests
-        run: ansible-test windows-integration --venv --python 3.13 --color
+        run: |
+          python tests/integration/server/watch.py &
+          ansible-test windows-integration --venv --python 3.13 --color

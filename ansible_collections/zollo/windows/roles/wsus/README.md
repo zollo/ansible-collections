@@ -27,7 +27,7 @@ synchronizes with Microsoft or with another WSUS server.
 | `wsus_classifications` | see `defaults/main.yml` | Classifications to synchronize. This is the complete list |
 | `wsus_products` | see `defaults/main.yml` | Products to synchronize, with the titles that WSUS shows. This is the complete list |
 | `wsus_approval_rules` | `[]` | Automatic approval rules. Keys: `name`, `classifications`, `products`, `groups`, `enabled`, `state` |
-| `wsus_catalog_timeout` | `3600` | How long to wait for the list of products, in seconds |
+| `wsus_catalog_timeout` | `7200` | How long to wait for the list of products, in seconds |
 | `wsus_email` | | Mail server for notifications. Keys: `smtp_host`, `smtp_port`, `smtp_username`, `sender_name`, `sender_address` |
 | `wsus_app_pool_queue_length` | `2000` | Requests that IIS queues for WSUS |
 | `wsus_app_pool_private_memory` | `0` | Memory limit of the application pool in KB. `0` is no limit |
@@ -64,8 +64,8 @@ synchronizes with Microsoft or with another WSUS server.
 ## Good to know
 
 - Microsoft no longer develops WSUS, but supports it in Windows Server 2025.
-- The first run downloads the list of products, which can take an hour. The role fails when a product or a
-  classification is not in it.
+- The first run downloads the list of products, which can take more than an hour. The role fails when a
+  product or a classification is not in it.
 - WSUS has the same title for some products and for their group. The role then selects both.
 - The list of products and the approval rules are skipped in check mode and for a replica.
 - The role does not start the first synchronization of the updates. The schedule does.

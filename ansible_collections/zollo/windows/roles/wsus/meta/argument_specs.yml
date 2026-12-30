@@ -99,7 +99,7 @@ argument_specs:
       wsus_catalog_timeout:
         description: How long to wait for the list of products, in seconds.
         type: int
-        default: 3600
+        default: 7200
       wsus_email:
         description: Mail server for notifications.
         type: dict
