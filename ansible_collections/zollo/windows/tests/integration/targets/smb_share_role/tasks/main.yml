@@ -78,9 +78,6 @@
           Set-Content -Path \\localhost\integration\test.txt -Value works
           Get-Content -Path C:\integration\test.txt
         error_action: stop
-      become: true
-      become_method: ansible.builtin.runas
-      become_user: "{{ ansible_user }}"
       register: file
 
     - name: Stop sharing the folder, but keep it
