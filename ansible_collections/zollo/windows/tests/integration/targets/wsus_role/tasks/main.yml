@@ -76,7 +76,7 @@
   always:
     - name: Remove WSUS
       ansible.windows.win_feature:
-        name: [UpdateServices, UpdateServices-WidDB]
+        name: [UpdateServices, UpdateServices-WidDB, Windows-Internal-Database]
         state: absent
       register: removal
 
@@ -84,8 +84,9 @@
       ansible.windows.win_reboot:
       when: removal.reboot_required
 
+    # The internal database remembers the one of WSUS, so remove all of it.
     - name: Remove the database and the content
       ansible.windows.win_file:
         path: "{{ item }}"
         state: absent
-      loop: ['C:\WSUS', 'C:\Windows\WID\Data\SUSDB.mdf', 'C:\Windows\WID\Data\SUSDB_log.ldf']
+      loop: ['C:\WSUS', 'C:\Windows\WID']
