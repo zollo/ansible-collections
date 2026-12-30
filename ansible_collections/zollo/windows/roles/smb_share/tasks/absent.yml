@@ -1,0 +1,12 @@
+---
+- name: absent | Stop sharing the folder
+  ansible.windows.win_share:
+    name: "{{ smb_share_name }}"
+    path: "{{ smb_share_path }}"
+    state: absent
+
+- name: absent | Remove the folder
+  ansible.windows.win_file:
+    path: "{{ smb_share_path }}"
+    state: absent
+  when: smb_share_remove_folder

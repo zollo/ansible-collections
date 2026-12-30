@@ -1,0 +1,96 @@
+---
+- name: Test the role
+  block:
+    - name: Install Docker in check mode
+      ansible.builtin.include_role:
+        name: zollo.windows.docker
+        apply:
+          check_mode: true
+
+    - name: Look for the service
+      ansible.windows.win_service_info:
+        name: docker
+      register: checked
+
+    - name: Install an older version of Docker
+      ansible.builtin.include_role:
+        name: zollo.windows.docker
+      vars:
+        docker_version: 29.9.0
+
+    - name: Read the version
+      ansible.windows.win_powershell: &version
+        script: |
+          $Ansible.Changed = $false
+          & 'C:\Program Files\Docker\docker.exe' version --format '{{ '{{.Server.Version}}' }}'
+          & 'C:\Program Files\Docker\docker.exe' info --format '{{ '{{.DockerRootDir}}' }}'
+          (Get-CimInstance -ClassName Win32_Service -Filter "Name='docker'").ProcessId
+      register: old
+
+    - name: Update Docker, change its configuration and download an image
+      ansible.builtin.include_role:
+        name: zollo.windows.docker
+      vars: &new
+        docker_daemon_config:
+          data-root: C:\docker-data
+        docker_images: ["mcr.microsoft.com/windows/nanoserver:ltsc2025"]
+
+    - name: Read the new version
+      ansible.windows.win_powershell: *version
+      register: new
+
+    - name: Run a container
+      ansible.windows.win_command:
+        argv:
+          - C:\Program Files\Docker\docker.exe
+          - run
+          - --rm
+          - mcr.microsoft.com/windows/nanoserver:ltsc2025
+          - cmd
+          - /c
+          - echo works
+      register: container
+
+    - name: Run the role again
+      ansible.builtin.include_role:
+        name: zollo.windows.docker
+      vars: *new
+
+    - name: Read the version after the second run
+      ansible.windows.win_powershell: *version
+      register: again
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - not checked.exists
+          - old.output[0] == '29.9.0'
+          - old.output[1] == 'C:\\ProgramData\\docker'
+          - new.output[0] == '29.10.2'
+          - new.output[1] == 'C:\\docker-data'
+          - "'works' in container.stdout"
+          - again.output == new.output
+  always:
+    - name: Remove Docker with its data
+      ansible.builtin.include_role:
+        name: zollo.windows.docker
+      vars:
+        docker_state: absent
+        docker_remove_data: true
+
+    - name: Look for the service at the end
+      ansible.windows.win_service_info:
+        name: docker
+      register: removed
+
+    - name: Look for the folders at the end
+      ansible.windows.win_stat:
+        path: "{{ item }}"
+      loop: ['C:\Program Files\Docker', 'C:\ProgramData\docker']
+      register: folders
+
+    - name: Check that everything is gone
+      ansible.builtin.assert:
+        that:
+          - not removed.exists
+          - folders.results | map(attribute='stat.exists') | list == [false, false]

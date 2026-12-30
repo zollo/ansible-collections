@@ -1,0 +1,16 @@
+---
+group_policy_objects: []
+# - name: Windows Update
+#   description: Managed by Ansible
+#   status: user_disabled
+#   registry_values:
+#     - key: HKLM\Software\Policies\Microsoft\Windows\WindowsUpdate
+#       value_name: WUServer
+#       type: string
+#       value: http://wsus.example.com:8530
+#   links:
+#     - target: OU=Servers,DC=example,DC=com
+#       enforced: false
+group_policy_inheritance: []
+# - target: OU=Lab,DC=example,DC=com
+#   blocked: true

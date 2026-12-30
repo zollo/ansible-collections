@@ -1,0 +1,43 @@
+---
+- name: Install Failover Clustering
+  ansible.windows.win_feature:
+    name: Failover-Clustering
+    include_management_tools: true
+  register: __failover_cluster_feature
+
+- name: Restart to complete the installation
+  ansible.windows.win_reboot:
+  when: __failover_cluster_feature.reboot_required
+
+- name: Create the cluster and add the nodes
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/nodes.ps1') }}"
+    parameters:
+      Name: "{{ failover_cluster_name }}"
+      Nodes: "{{ __failover_cluster_nodes }}"
+      Addresses: "{{ failover_cluster_addresses }}"
+      IgnoredNetworks: "{{ failover_cluster_ignored_networks }}"
+      AccessPoint: "{{ failover_cluster_access_point }}"
+      Validate: "{{ failover_cluster_validate }}"
+    error_action: stop
+  run_once: true
+  become: true
+  become_method: ansible.builtin.runas
+  become_user: "{{ failover_cluster_username }}"
+  vars:
+    ansible_become_password: "{{ failover_cluster_password }}"
+
+- name: Configure the disks, the networks and the quorum
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/configure.ps1') }}"
+    parameters:
+      Disks: "{{ failover_cluster_disks }}"
+      Networks: "{{ failover_cluster_networks }}"
+      Quorum: "{{ failover_cluster_quorum | default({}) }}"
+    error_action: stop
+  run_once: true
+  become: true
+  become_method: ansible.builtin.runas
+  become_user: "{{ failover_cluster_username }}"
+  vars:
+    ansible_become_password: "{{ failover_cluster_password }}"

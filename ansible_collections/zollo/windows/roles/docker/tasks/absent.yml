@@ -1,0 +1,21 @@
+---
+- name: absent | Remove the service
+  ansible.windows.win_service:
+    name: docker
+    state: absent
+
+- name: absent | Remove the client from the path
+  ansible.windows.win_path:
+    elements: "{{ docker_install_path }}"
+    state: absent
+
+- name: absent | Remove the program
+  ansible.windows.win_file:
+    path: "{{ docker_install_path }}"
+    state: absent
+
+- name: absent | Remove the data
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/remove_data.ps1') }}"
+    error_action: stop
+  when: docker_remove_data

@@ -1,0 +1,66 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: iis_mime_type_info
+  short_description: Get MIME types of IIS
+  version_added: 1.0.0
+  description:
+    - Get the MIME types that IIS sends for file extensions, with the ones that a website inherits from the server.
+  requirements:
+    - The C(WebAdministration) PowerShell module, which is part of the management tools of IIS
+  options:
+    extension:
+      description:
+        - Only return the MIME type of this file extension.
+      type: str
+    mime_type:
+      description:
+        - Only return the extensions with this MIME type.
+      type: str
+
+    site:
+      description:
+        - The website, or the path of an application or folder in it, such as V(Default Web Site/app).
+        - The default is the whole server.
+      type: str
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: zollo.windows.iis_mime_type
+
+EXAMPLES: |
+  - name: Get the MIME type of an extension
+    zollo.windows.iis_mime_type_info:
+      extension: .json
+      site: Default Web Site
+    register: result
+
+RETURN:
+  mime_types:
+    description: The MIME types. Empty when none matches.
+    type: list
+    elements: dict
+    returned: always
+    contains:
+      extension:
+        description: The file extension, with its dot.
+        type: str
+        returned: always
+        sample: .json
+      mime_type:
+        description: The MIME type.
+        type: str
+        returned: always
+        sample: application/json

@@ -1,0 +1,18 @@
+---
+- name: domain | Create the forest and its first domain
+  microsoft.ad.domain:
+    dns_domain_name: "{{ active_directory_domain_name }}"
+    domain_netbios_name: "{{ active_directory_netbios_name | default(omit) }}"
+    safe_mode_password: "{{ active_directory_safe_mode_password }}"
+    install_dns: "{{ active_directory_install_dns | default(omit) }}"
+    create_dns_delegation: "{{ active_directory_dns_delegation | default(omit) }}"
+    domain_mode: "{{ active_directory_domain_mode | default(omit) }}"
+    forest_mode: "{{ active_directory_forest_mode | default(omit) }}"
+    database_path: "{{ active_directory_database_path | default(omit) }}"
+    log_path: "{{ active_directory_log_path | default(omit) }}"
+    sysvol_path: "{{ active_directory_sysvol_path | default(omit) }}"
+    reboot: true
+    reboot_timeout: "{{ active_directory_reboot_timeout }}"
+
+- name: domain | Wait until Active Directory answers
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/wait.yml"

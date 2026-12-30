@@ -115,7 +115,8 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt && pre-commit install
 ```
 
-Lint everything with `pre-commit run --all-files`. Run the rest in a collection's directory:
+Lint everything with `ANSIBLE_COLLECTIONS_PATH=$PWD pre-commit run --all-files`. `ansible-lint` needs `ansible.windows` and
+`microsoft.ad` for the roles of `zollo.windows`, so install them first, as `.github/workflows/ci.yml` does. Run the rest in a collection's directory:
 
 ```bash
 ansible-test sanity --docker default

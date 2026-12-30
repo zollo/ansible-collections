@@ -1,17 +1,29 @@
 ---
 # This turns the server into a domain controller, and nothing turns it back.
-- name: Create a domain
-  microsoft.ad.domain:
-    dns_domain_name: ansible.test
-    safe_mode_password: "{{ ansible_password }}"
-    reboot: true
+- name: Create a domain in check mode
+  ansible.builtin.include_role:
+    name: zollo.windows.active_directory
+    apply:
+      check_mode: true
+  vars: &domain
+    active_directory_state: domain
+    active_directory_domain_name: ansible.test
+    active_directory_netbios_name: ANSIBLE
+    active_directory_safe_mode_password: "{{ ansible_password }}"
 
-- name: Get the domain controllers, once Active Directory has started
+- name: Create a domain
+  ansible.builtin.include_role:
+    name: zollo.windows.active_directory
+  vars: *domain
+
+- name: Create the domain again
+  ansible.builtin.include_role:
+    name: zollo.windows.active_directory
+  vars: *domain
+
+- name: Get the domain controllers
   zollo.windows.domain_controller_info:
   register: every
-  until: every is success
-  retries: 60
-  delay: 5
 
 - name: Get one by its short name
   zollo.windows.domain_controller_info:

@@ -1,0 +1,17 @@
+---
+- name: Remove the computer account
+  microsoft.ad.computer:
+    identity: "{{ active_directory_cleanup_computer }}$"
+    state: absent
+  delegate_to: "{{ active_directory_cleanup_host }}"
+
+- name: Remove the DNS records
+  ansible.windows.win_dns_record:
+    name: "{{ active_directory_cleanup_computer }}"
+    type: "{{ item }}"
+    zone: "{{ active_directory_cleanup_dns_zone }}"
+    computer_name: "{{ active_directory_cleanup_dns_server | default(omit) }}"
+    state: absent
+  loop: "{{ active_directory_cleanup_dns_types }}"
+  delegate_to: "{{ active_directory_cleanup_host }}"
+  when: active_directory_cleanup_dns_zone is defined

@@ -1,0 +1,139 @@
+---
+- name: Turn the role on in check mode
+  ansible.builtin.include_role:
+    name: zollo.windows.defender
+    apply:
+      check_mode: true
+  vars:
+    defender_exclusions: [{values: ['C:\Checked']}]
+    defender_update: false
+
+- name: Test the role and the modules
+  vars:
+    defender_exclusions:
+      - values: ['C:\Data', 'C:\Logs\']
+      - type: process
+        values: ['C:\Agent\agent.exe']
+      - type: extension
+        values: [mdf]
+      - type: ip_address
+        values: [192.0.2.1]
+  block:
+    - name: Run the role
+      ansible.builtin.include_role:
+        name: zollo.windows.defender
+      vars:
+        defender_real_time_protection: false
+
+    - name: Read the settings
+      ansible.windows.win_powershell: &read
+        script: |
+          $Ansible.Changed = $false
+          $preference = Get-MpPreference
+          $Ansible.Result = @{
+              paths = @($preference.ExclusionPath)
+              processes = @($preference.ExclusionProcess)
+              extensions = @($preference.ExclusionExtension)
+              addresses = @($preference.ExclusionIpAddress)
+              real_time = (Get-MpComputerStatus).RealTimeProtectionEnabled
+          }
+      register: first
+
+    - name: Turn on real-time protection
+      ansible.builtin.include_role:
+        name: zollo.windows.defender
+      vars:
+        defender_real_time_protection: true
+        defender_update: false
+
+    - name: Read the settings again
+      ansible.windows.win_powershell: *read
+      register: second
+
+    - name: Add an exclusion that is there and one that is not, in check mode
+      zollo.windows.defender_exclusion: &add
+        values: ['c:\data', 'C:\New']
+      check_mode: true
+      register: add_check
+
+    - name: Add the exclusions
+      zollo.windows.defender_exclusion: *add
+      register: add
+
+    - name: Add the exclusions again
+      zollo.windows.defender_exclusion: *add
+      register: add_again
+
+    - name: Remove an exclusion
+      zollo.windows.defender_exclusion: &remove
+        values: ['C:\New', 'C:\Missing']
+        state: absent
+      register: remove
+
+    - name: Remove the exclusion again
+      zollo.windows.defender_exclusion: *remove
+      register: remove_again
+
+    - name: Keep only one exclusion
+      zollo.windows.defender_exclusion: &pure
+        values: ['C:\Only']
+        state: pure
+      diff: true
+      register: pure
+
+    - name: Keep only one exclusion again
+      zollo.windows.defender_exclusion: *pure
+      register: pure_again
+
+    - name: Remove every exclusion
+      zollo.windows.defender_exclusion:
+        values: []
+        state: pure
+      register: empty
+
+    - name: Remove the updates of Defender
+      ansible.windows.win_command:
+        argv: ['C:\Program Files\Windows Defender\MpCmdRun.exe', -RemoveDefinitions, -All]
+
+    - name: Update Defender
+      zollo.windows.defender_update:
+      register: update
+
+    - name: Update Defender again
+      zollo.windows.defender_update:
+        source: MMPC
+      register: update_again
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - first.result.paths | sort == ['C:\\Data', 'C:\\Logs\\']
+          - first.result.processes == ['C:\\Agent\\agent.exe']
+          - first.result.extensions | map('replace', '.', '') == ['mdf']
+          - first.result.addresses == ['192.0.2.1']
+          - not first.result.real_time
+          - second.result.real_time
+          - add_check is changed
+          - add_check.exclusions == add.exclusions
+          - add is changed
+          - add.exclusions == ['C:\\Data', 'C:\\Logs\\', 'C:\\New']
+          - add_again is not changed
+          - remove is changed
+          - remove.exclusions == ['C:\\Data', 'C:\\Logs\\']
+          - remove_again is not changed
+          - pure is changed
+          - pure.exclusions == ['C:\\Only']
+          - pure.diff.before.path == ['C:\\Data', 'C:\\Logs\\']
+          - pure_again is not changed
+          - empty is changed
+          - empty.exclusions == []
+          - update is changed
+          - update.versions.antivirus_signature is version('1.300', '>')
+          - update_again.versions.antivirus_signature is version(update.versions.antivirus_signature, '>=')
+  always:
+    - name: Remove the other exclusions
+      zollo.windows.defender_exclusion:
+        type: "{{ item }}"
+        values: []
+        state: pure
+      loop: [path, process, extension, ip_address]

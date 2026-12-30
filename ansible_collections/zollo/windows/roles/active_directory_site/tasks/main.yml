@@ -1,0 +1,48 @@
+---
+- name: Create the site
+  microsoft.ad.site:
+    name: "{{ active_directory_site_name }}"
+    description: "{{ active_directory_site_description | default(omit) }}"
+
+# Bit 0 of the options turns on change notification, so that changes do not wait for the interval.
+- name: Connect the site to the existing one
+  microsoft.ad.site_link:
+    name: "{{ active_directory_site_link_name }}"
+    sites_included:
+      - "{{ active_directory_site_link_to }}"
+      - "{{ active_directory_site_name }}"
+    cost: "{{ active_directory_site_link_cost }}"
+    replication_frequency: "{{ active_directory_site_link_interval }}"
+    attributes:
+      set:
+        options: "{{ active_directory_site_link_notification | ternary(1, 0) }}"
+  when: active_directory_site_link_to is defined
+
+- name: Create the subnets of the site
+  microsoft.ad.site_subnet:
+    name: "{{ item.name }}"
+    site: "{{ active_directory_site_name }}"
+    description: "{{ item.description | default(omit) }}"
+    location: "{{ item.location | default(omit) }}"
+  loop: "{{ active_directory_site_subnets }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# A reverse zone covers whole octets, so the name has one label for each full octet of the prefix.
+- name: Create the reverse lookup zones of the subnets
+  ansible.windows.win_dns_zone:
+    name: "{{ (__active_directory_site_octets | reverse | join('.')) ~ '.in-addr.arpa' }}"
+    type: primary
+    replication: "{{ active_directory_site_reverse_zone_replication }}"
+    dynamic_update: secure
+  loop: "{{ active_directory_site_subnets }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.reverse_zone | default(active_directory_site_reverse_zones)
+    - "':' not in item.name"
+  vars:
+    __active_directory_site_prefix: "{{ item.name | split('/') | last | int }}"
+    __active_directory_site_labels: "{{ [__active_directory_site_prefix | int // 8, 1] | max }}"
+    __active_directory_site_address: "{{ item.name | split('/') | first | split('.') }}"
+    __active_directory_site_octets: "{{ __active_directory_site_address[: __active_directory_site_labels | int] }}"

@@ -1,0 +1,183 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: self_signed_certificate
+  short_description: Manage self-signed certificates
+  version_added: 1.0.0
+  description:
+    - Create, renew and remove self-signed certificates in the personal store of the computer or of a user.
+    - The module finds a certificate by its subject, and also by its friendly name when you set that. It does not
+      compare the other options, so remove the certificate first to change them.
+  requirements:
+    - The C(PKI) PowerShell module, which is part of Windows Server 2016 and later
+  options:
+    subject:
+      description:
+        - The distinguished name of the certificate. The module adds C(CN=) to a value without an equals sign.
+        - The default is the first entry of O(dns_names).
+      type: str
+    dns_names:
+      description:
+        - The DNS names in the certificate.
+      type: list
+      elements: str
+    friendly_name:
+      description:
+        - The name that Windows shows for the certificate.
+      type: str
+    type:
+      description:
+        - What the certificate is for. With V(Custom), O(text_extensions) decides.
+      type: str
+      choices: [CodeSigningCert, Custom, DocumentEncryptionCert, SSLServerAuthentication]
+      default: SSLServerAuthentication
+    store_location:
+      description:
+        - Whether to use the personal store of the computer or of the account that Ansible connects with.
+        - V(CurrentUser) needs a logon that has its profile, such as with C(become).
+      type: str
+      choices: [CurrentUser, LocalMachine]
+      default: LocalMachine
+    valid_days:
+      description:
+        - How long a new certificate is valid, in days.
+      type: int
+      default: 365
+    renew_days:
+      description:
+        - Create a new certificate when the old one expires within this number of days. The old one stays in the store.
+      type: int
+      default: 0
+    provider:
+      description:
+        - The provider that keeps the private key, such as V(Microsoft Platform Crypto Provider).
+      type: str
+    key_algorithm:
+      description:
+        - The algorithm of the key, such as V(RSA) or V(ECDSA_nistP256). Windows uses RSA by default.
+      type: str
+    key_length:
+      description:
+        - The length of the key, in bits. Windows uses 2048 by default.
+      type: int
+    key_export_policy:
+      description:
+        - Whether the private key can leave the store. Windows uses V(ExportableEncrypted) by default.
+      type: str
+      choices: [Exportable, ExportableEncrypted, NonExportable]
+    key_usages:
+      description:
+        - The values of the key usage extension.
+      type: list
+      elements: str
+      choices:
+        - CertSign
+        - CRLSign
+        - DataEncipherment
+        - DecipherOnly
+        - DigitalSignature
+        - EncipherOnly
+        - KeyAgreement
+        - KeyEncipherment
+        - NonRepudiation
+    hash_algorithm:
+      description:
+        - The hash algorithm of the signature. Windows uses SHA256 by default.
+      type: str
+    text_extensions:
+      description:
+        - Extra extensions, in the form that C(New-SelfSignedCertificate -TextExtension) takes.
+      type: list
+      elements: str
+    state:
+      description:
+        - V(present) creates the certificate when there is none that is still valid.
+        - V(absent) removes every self-signed certificate that matches, with its private key.
+      type: str
+      choices: [absent, present]
+      default: present
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: none
+    platform:
+      platforms: windows
+  seealso:
+    - module: ansible.windows.win_certificate_info
+    - module: ansible.windows.win_certificate_store
+
+EXAMPLES: |
+  - name: Create a certificate for a website, and renew it a month before it expires
+    zollo.windows.self_signed_certificate:
+      dns_names: [www.example.com, example.com]
+      renew_days: 30
+    register: website
+
+  - name: Create a certificate for client authentication
+    zollo.windows.self_signed_certificate:
+      subject: CN=client01,OU=Devices,O=Example
+      type: Custom
+      key_algorithm: ECDSA_nistP256
+      key_usages: [DigitalSignature]
+      text_extensions: ['2.5.29.37={text}1.3.6.1.5.5.7.3.2']
+
+  - name: Remove a certificate
+    zollo.windows.self_signed_certificate:
+      subject: CN=client01,OU=Devices,O=Example
+      state: absent
+
+RETURN:
+  certificate:
+    description: The certificate. When several match, the one that expires last.
+    type: dict
+    returned: when O(state=present), except when check mode would create it
+    contains:
+      thumbprint:
+        description: The thumbprint.
+        type: str
+        returned: always
+        sample: 0123456789ABCDEF0123456789ABCDEF01234567
+      subject:
+        description: The distinguished name.
+        type: str
+        returned: always
+        sample: CN=www.example.com
+      dns_names:
+        description: The DNS names.
+        type: list
+        elements: str
+        returned: always
+        sample: [www.example.com, example.com]
+      friendly_name:
+        description: The name that Windows shows.
+        type: str
+        returned: always
+        sample: Website
+      serial_number:
+        description: The serial number.
+        type: str
+        returned: always
+        sample: 1B4F8A6E6C2D3B9F4E7A5D8C0B1E2F3A
+      valid_from:
+        description: The start of the validity, in UTC.
+        type: str
+        returned: always
+        sample: "2026-01-01T00:00:00Z"
+      valid_to:
+        description: The end of the validity, in UTC.
+        type: str
+        returned: always
+        sample: "2027-01-01T00:00:00Z"
+      path:
+        description: The path in PowerShell.
+        type: str
+        returned: always
+        sample: Cert:\LocalMachine\My\0123456789ABCDEF0123456789ABCDEF01234567

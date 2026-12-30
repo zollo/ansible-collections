@@ -1,0 +1,92 @@
+---
+- name: Install IIS
+  ansible.windows.win_feature:
+    name: Web-Server
+    include_management_tools: true
+  register: iis
+
+- name: Restart to complete the installation
+  ansible.windows.win_reboot:
+  when: iis.reboot_required
+
+- name: Test the module on the server and on a website
+  vars:
+    websites: ["", Default Web Site]
+  block:
+    - name: Use a MIME type that is not valid
+      zollo.windows.iis_mime_type:
+        extension: .zollo
+        mime_type: text\plain
+      register: invalid
+      failed_when: "'must have the form type/subtype' not in invalid.msg"
+
+    - name: Use a website that does not exist
+      zollo.windows.iis_mime_type_info:
+        site: missing
+      register: missing
+      failed_when: "'no website with the name' not in missing.msg"
+
+    - name: Use an application that does not exist
+      zollo.windows.iis_mime_type_info:
+        site: Default Web Site/missing
+      register: missing_application
+      failed_when: "'no application or folder' not in missing_application.msg"
+
+    - name: Test each place
+      ansible.builtin.include_tasks: test.yml
+      loop: "{{ websites }}"
+      loop_control:
+        loop_var: website
+
+    - name: Add an extension to the server
+      zollo.windows.iis_mime_type:
+        extension: .zollo
+        mime_type: text/plain
+
+    - name: Change it for the website, which inherits it
+      zollo.windows.iis_mime_type: &override
+        extension: .zollo
+        mime_type: text/xml
+        site: Default Web Site
+      register: override
+
+    - name: Change it for the website again
+      zollo.windows.iis_mime_type: *override
+      register: override_again
+
+    - name: Remove it from the website, which inherits it
+      zollo.windows.iis_mime_type:
+        extension: .zollo
+        site: Default Web Site
+        state: absent
+      register: remove
+
+    - name: Get it from the website
+      zollo.windows.iis_mime_type_info:
+        extension: .zollo
+        site: Default Web Site
+      register: website_info
+
+    - name: Get it from the server
+      zollo.windows.iis_mime_type_info:
+        extension: .zollo
+      register: server_info
+
+    - name: Check that the server is unchanged
+      ansible.builtin.assert:
+        that:
+          - override is changed
+          - override_again is not changed
+          - remove is changed
+          - website_info.mime_types == []
+          - "server_info.mime_types == [{'extension': '.zollo', 'mime_type': 'text/plain'}]"
+  always:
+    - name: Remove the extension from the server
+      zollo.windows.iis_mime_type:
+        extension: .zollo
+        state: absent
+
+    - name: Remove the settings of the website
+      ansible.windows.win_file:
+        path: C:\inetpub\wwwroot\web.config
+        state: absent

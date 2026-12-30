@@ -1,0 +1,10 @@
+---
+active_directory_cleanup_computer: "{{ inventory_hostname_short }}"
+
+# Required: the inventory name of a host that has the ActiveDirectory and DnsServer modules.
+# active_directory_cleanup_host: dc01.example.com
+
+# Set the zone to remove the DNS records of the server too.
+# active_directory_cleanup_dns_zone: example.com
+# active_directory_cleanup_dns_server: dc01.example.com
+active_directory_cleanup_dns_types: [A, AAAA]

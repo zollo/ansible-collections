@@ -1,0 +1,3 @@
+---
+- name: Set the role of the server in Active Directory
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/{{ active_directory_state }}.yml"

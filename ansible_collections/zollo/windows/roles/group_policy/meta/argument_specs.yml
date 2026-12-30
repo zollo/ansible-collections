@@ -1,0 +1,90 @@
+---
+argument_specs:
+  main:
+    short_description: Manage Group Policy Objects with their registry values, links and inheritance
+    description:
+      - Manage Group Policy Objects, their registry values and links, and the inheritance of organizational units.
+    author: [Joe Zollo (@zollo)]
+    version_added: 1.0.0
+    options:
+      group_policy_objects:
+        description: Group Policy Objects. See zollo.windows.group_policy_object for their options.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description: Display name.
+            type: str
+            required: true
+          description:
+            description: Comment.
+            type: str
+          status:
+            description: Which settings apply.
+            type: str
+            choices: [all_disabled, all_enabled, computer_disabled, user_disabled]
+          registry_values:
+            description: Registry values.
+            type: list
+            elements: dict
+            options:
+              key:
+                description: Registry key, which starts with HKLM or HKCU.
+                type: str
+                required: true
+              value_name:
+                description: Name of the value.
+                type: str
+                required: true
+              type:
+                description: Type of the value.
+                type: str
+                choices: [binary, dword, expandstring, multistring, qword, string]
+              value:
+                description: Data of the value.
+                type: raw
+              state:
+                description: Whether the policy sets the value.
+                type: str
+                choices: [absent, present]
+          links:
+            description: Where the policy applies.
+            type: list
+            elements: dict
+            options:
+              target:
+                description: Distinguished name of the organizational unit or domain.
+                type: str
+                required: true
+              enabled:
+                description: Whether the link is enabled.
+                type: bool
+              enforced:
+                description: Whether the link is enforced.
+                type: bool
+              order:
+                description: Position of the link, from 1.
+                type: int
+              state:
+                description: Whether the link exists.
+                type: str
+                choices: [absent, present]
+          state:
+            description: Whether the policy exists.
+            type: str
+            choices: [absent, present]
+      group_policy_inheritance:
+        description: Organizational units or domains, and whether they block the policies from above.
+        type: list
+        elements: dict
+        default: []
+        options:
+          target:
+            description: Distinguished name.
+            type: str
+            required: true
+          blocked:
+            description: Whether to block the inheritance.
+            type: bool
+            required: true

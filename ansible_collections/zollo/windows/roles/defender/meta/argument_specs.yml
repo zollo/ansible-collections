@@ -1,0 +1,41 @@
+---
+argument_specs:
+  main:
+    short_description: Install, configure and update Microsoft Defender Antivirus
+    description:
+      - Install Microsoft Defender Antivirus, set its exclusions and real-time protection, and update it. Or remove
+        it.
+    author: [Joe Zollo (@zollo)]
+    version_added: 1.0.0
+    options:
+      defender_state:
+        description: present or absent.
+        type: str
+        choices: [absent, present]
+        default: present
+      defender_update:
+        description: Whether to update the security intelligence.
+        type: bool
+        default: true
+      defender_real_time_protection:
+        description: Whether real-time protection is on. The default keeps the current setting.
+        type: bool
+      defender_exclusions:
+        description: Exclusions. See zollo.windows.defender_exclusion for the options.
+        type: list
+        elements: dict
+        default: []
+        options:
+          type:
+            description: Type of the exclusions.
+            type: str
+            choices: [extension, ip_address, path, process]
+          values:
+            description: Exclusions.
+            type: list
+            elements: str
+            required: true
+          state:
+            description: pure also removes the ones that are not listed.
+            type: str
+            choices: [absent, present, pure]

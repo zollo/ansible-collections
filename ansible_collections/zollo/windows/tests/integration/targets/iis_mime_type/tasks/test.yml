@@ -1,0 +1,74 @@
+---
+- name: Add an extension in check mode
+  zollo.windows.iis_mime_type: &add
+    extension: zollo
+    mime_type: text/plain
+    site: "{{ website }}"
+  check_mode: true
+  diff: true
+  register: add_check
+
+- name: Look for the extension
+  zollo.windows.iis_mime_type_info:
+    extension: zollo
+    site: "{{ website }}"
+  register: add_check_info
+
+- name: Add the extension
+  zollo.windows.iis_mime_type: *add
+  register: add
+
+- name: Add the extension again
+  zollo.windows.iis_mime_type: *add
+  register: add_again
+
+- name: Change its MIME type
+  zollo.windows.iis_mime_type: &change
+    extension: .ZOLLO
+    mime_type: application/x-zollo
+    site: "{{ website }}"
+  register: change
+
+- name: Change its MIME type again
+  zollo.windows.iis_mime_type: *change
+  register: change_again
+
+- name: Find the extension by its MIME type
+  zollo.windows.iis_mime_type_info:
+    mime_type: application/x-zollo
+    site: "{{ website }}"
+  register: by_type
+
+- name: Get every MIME type
+  zollo.windows.iis_mime_type_info:
+    site: "{{ website }}"
+  register: every
+
+- name: Remove the extension
+  zollo.windows.iis_mime_type: &remove
+    extension: .zollo
+    site: "{{ website }}"
+    state: absent
+  register: remove
+
+- name: Remove the extension again
+  zollo.windows.iis_mime_type: *remove
+  register: remove_again
+
+- name: Check the results
+  ansible.builtin.assert:
+    that:
+      - add_check is changed
+      - add_check.diff.before == {}
+      - "add_check.diff.after == {'extension': '.zollo', 'mime_type': 'text/plain'}"
+      - add_check_info.mime_types == []
+      - add is changed
+      - add_again is not changed
+      - change is changed
+      - change_again is not changed
+      - by_type is not changed
+      - by_type.mime_types | length == 1
+      - by_type.mime_types[0].extension | lower == '.zollo'
+      - every.mime_types | length > 100
+      - remove is changed
+      - remove_again is not changed

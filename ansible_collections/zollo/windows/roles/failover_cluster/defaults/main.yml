@@ -1,0 +1,31 @@
+---
+# Required: the name of the cluster.
+# failover_cluster_name: cluster01
+
+# One address for each subnet of the nodes. Without any, the cluster uses DHCP.
+failover_cluster_addresses: []
+failover_cluster_ignored_networks: []
+
+# Use Dns for a cluster without computer account, such as one whose nodes are in a workgroup.
+failover_cluster_access_point: ActiveDirectoryAndDns
+
+# Required: an administrator of every node who can create the computer account of the cluster.
+# failover_cluster_username: EXAMPLE\cluster-admin
+# failover_cluster_password: "{{ vault_cluster_password }}"
+
+# Whether to run the validation tests of Microsoft before the cluster is created.
+failover_cluster_validate: true
+
+failover_cluster_disks: []
+# - unique_id: 60003FF44DC75ADC9C1F2A3B4C5D6E7F
+#   name: Quorum
+
+failover_cluster_networks: []
+# - address: 192.0.2.0
+#   name: Clients
+#   role: ClusterAndClient
+
+# Leave this out to keep the witness that Windows chose.
+# failover_cluster_quorum:
+#   type: disk
+#   resource: Quorum

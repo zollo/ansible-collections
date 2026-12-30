@@ -1,0 +1,60 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: defender_update
+  short_description: Update Microsoft Defender Antivirus
+  version_added: 1.0.0
+  description:
+    - Update the security intelligence of Microsoft Defender Antivirus, which also updates its engine.
+    - The result is changed when a version changed.
+  requirements:
+    - Microsoft Defender Antivirus
+  options:
+    source:
+      description:
+        - Where to get the update from. The default is the order that the host is configured with.
+        - V(MMPC) is the Microsoft Malware Protection Center.
+      type: str
+      choices: [FileShares, InternalDefinitionUpdateServer, MicrosoftUpdateServer, MMPC]
+    retries:
+      description:
+        - How often to try again after a failure. Defender refuses an update while it runs another one.
+      type: int
+      default: 3
+    delay:
+      description:
+        - How long to wait before each new attempt, in seconds.
+      type: int
+      default: 10
+  author:
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: none
+      details: Windows cannot tell whether there is an update without installing it.
+    diff_mode:
+      support: full
+    platform:
+      platforms: windows
+
+EXAMPLES: |
+  - name: Update Microsoft Defender Antivirus
+    zollo.windows.defender_update:
+
+RETURN:
+  versions:
+    description: The versions after the update.
+    type: dict
+    returned: success
+    sample:
+      antispyware_signature: 1.405.486.0
+      antivirus_signature: 1.405.486.0
+      engine: 1.1.24010.10
+      network_inspection_engine: 1.1.24010.10
+      network_inspection_signature: 1.405.486.0
+      platform: 4.18.24010.12

@@ -6,7 +6,7 @@ Joe Zollo's Ansible collections, one directory each under `ansible_collections/z
 | --- | --- | --- |
 | [`zollo.artex`](ansible_collections/zollo/artex/) | ARTEX penetration testing servers | [artex-python](https://github.com/zollo/artex-python) |
 | [`zollo.digicert`](ansible_collections/zollo/digicert/) | DigiCert CertCentral, Private CA and Trust Lifecycle Manager | [digicert-python](https://github.com/zollo/digicert-python) |
-| [`zollo.windows`](ansible_collections/zollo/windows/) | DHCP and DNS servers, domain controllers and Windows Admin Center on Windows | |
+| [`zollo.windows`](ansible_collections/zollo/windows/) | Windows Server: Active Directory, Group Policy, DHCP, DNS, IIS, Defender, Docker, WSUS, failover clusters and Windows Admin Center | |
 
 The [documentation site](https://zollo.github.io/ansible-collections/) covers every module and role.
 

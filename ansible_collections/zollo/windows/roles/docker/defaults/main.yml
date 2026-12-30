@@ -1,0 +1,17 @@
+---
+docker_state: present
+docker_version: 29.10.2
+docker_download_url: "https://download.docker.com/win/static/stable/x86_64/docker-{{ docker_version }}.zip"
+docker_install_path: C:\Program Files\Docker
+
+# The content of daemon.json.
+docker_daemon_config: {}
+# docker_daemon_config:
+#   data-root: D:\docker
+#   group: docker-users
+
+# Images to download.
+docker_images: []
+
+# Whether the state absent also removes the images, containers and volumes in C:\ProgramData\docker.
+docker_remove_data: false

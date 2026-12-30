@@ -1,0 +1,9 @@
+---
+defender_state: present
+defender_update: true
+# Leave this out to keep the current setting.
+# defender_real_time_protection: true
+defender_exclusions: []
+# - type: path
+#   values: ['D:\Data']
+#   state: pure

@@ -1,0 +1,63 @@
+---
+argument_specs:
+  main:
+    short_description: Set up an Active Directory site with its site link, subnets and reverse lookup zones
+    description:
+      - 'Prepare Active Directory for a new location: a site, a site link to an existing site, the subnets and their
+        reverse lookup zones.'
+    author: [Joe Zollo (@zollo)]
+    version_added: 1.0.0
+    options:
+      active_directory_site_name:
+        description: Name of the site.
+        type: str
+        required: true
+      active_directory_site_description:
+        description: Description of the site.
+        type: str
+      active_directory_site_link_to:
+        description: Existing site to connect the site to.
+        type: str
+      active_directory_site_link_name:
+        description: Name of the site link. The default joins both names with a dash.
+        type: str
+      active_directory_site_link_cost:
+        description: Cost of the site link.
+        type: int
+        default: 100
+      active_directory_site_link_interval:
+        description: Replication interval of the site link, in minutes.
+        type: int
+        default: 15
+      active_directory_site_link_notification:
+        description: Whether changes replicate at once, without waiting for the interval.
+        type: bool
+        default: true
+      active_directory_site_subnets:
+        description: Subnets of the site.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description: Subnet with its prefix, such as 192.0.2.0/24.
+            type: str
+            required: true
+          description:
+            description: Description.
+            type: str
+          location:
+            description: Location.
+            type: str
+          reverse_zone:
+            description: Whether to create the reverse lookup zone.
+            type: bool
+      active_directory_site_reverse_zones:
+        description: Whether to create reverse lookup zones for the IPv4 subnets.
+        type: bool
+        default: true
+      active_directory_site_reverse_zone_replication:
+        description: Where Active Directory replicates the reverse zones.
+        type: str
+        choices: [domain, forest, legacy]
+        default: forest

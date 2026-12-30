@@ -1,0 +1,42 @@
+---
+- name: Install the DNS server
+  ansible.windows.win_feature:
+    name: DNS
+    include_management_tools: true
+  register: __dns_server_feature
+
+- name: Restart to complete the installation
+  ansible.windows.win_reboot:
+  when: __dns_server_feature.reboot_required
+
+# In check mode, the modules fail while the server or a new zone is pending.
+- name: Create, change and remove the zones
+  ansible.windows.win_dns_zone:
+    name: "{{ item.name }}"
+    type: "{{ item.type | default(dns_server_zone_type) }}"
+    replication: "{{ item.replication | default(dns_server_zone_replication) }}"
+    dynamic_update: "{{ item.dynamic_update | default(omit) }}"
+    dns_servers: "{{ item.dns_servers | default(omit) }}"
+    forwarder_timeout: "{{ item.forwarder_timeout | default(omit) }}"
+    state: "{{ item.state | default('present') }}"
+  loop: "{{ dns_server_zones }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: not (ansible_check_mode and __dns_server_feature is changed)
+  register: __dns_server_zones
+
+- name: Create, change and remove the records
+  ansible.windows.win_dns_record:
+    zone: "{{ item.zone }}"
+    name: "{{ item.name }}"
+    type: "{{ item.type | default('A') }}"
+    value: "{{ item.value | default(omit) }}"
+    ttl: "{{ item.ttl | default(dns_server_record_ttl) }}"
+    port: "{{ item.port | default(omit) }}"
+    priority: "{{ item.priority | default(omit) }}"
+    weight: "{{ item.weight | default(omit) }}"
+    state: "{{ item.state | default('present') }}"
+  loop: "{{ dns_server_records }}"
+  loop_control:
+    label: "{{ item.name }}.{{ item.zone }}"
+  when: not (ansible_check_mode and (__dns_server_feature is changed or __dns_server_zones is changed))

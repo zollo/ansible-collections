@@ -1,0 +1,163 @@
+---
+- name: Test the module
+  vars:
+    unit: OU=Rules,DC=ansible,DC=test
+  block:
+    - name: Create the organizational unit
+      microsoft.ad.ou:
+        name: Rules
+        path: DC=ansible,DC=test
+        protect_from_deletion: false
+
+    - name: Create the group
+      microsoft.ad.group:
+        name: Rule Test
+        scope: global
+
+    - name: Use a right that is not valid
+      zollo.windows.ad_access_rule:
+        path: "{{ unit }}"
+        rules: [{account: ANSIBLE\Rule Test, rights: Everything}]
+      register: bad_right
+      failed_when: "'are not valid. Use some of' not in bad_right.msg"
+
+    - name: Use an account that does not exist
+      zollo.windows.ad_access_rule:
+        path: "{{ unit }}"
+        rules: [{account: ANSIBLE\missing, rights: ReadProperty}]
+      register: bad_account
+      failed_when: "'no account with the name' not in bad_account.msg"
+
+    - name: Use a type that does not exist
+      zollo.windows.ad_access_rule:
+        path: "{{ unit }}"
+        rules: [{account: ANSIBLE\Rule Test, rights: ReadProperty, object_type: missing}]
+      register: bad_type
+      failed_when: "'no class, attribute or extended right' not in bad_type.msg"
+
+    - name: Add the rules in check mode
+      zollo.windows.ad_access_rule: &rules
+        path: "{{ unit }}"
+        rules:
+          - account: ANSIBLE\Rule Test
+            rights: ExtendedRight
+            object_type: Reset Password
+            inheritance: Descendents
+            inherited_object_type: user
+          - account: ANSIBLE\Rule Test
+            rights: [CreateChild, DeleteChild]
+            object_type: computer
+          - account: S-1-5-11
+            rights: WriteProperty
+            object_type: description
+            access: deny
+      check_mode: true
+      diff: true
+      register: add_check
+
+    - name: Read the rules after check mode
+      ansible.windows.win_powershell: &read
+        script: |
+          $Ansible.Changed = $false
+          $unit = Get-ADObject -Identity 'OU=Rules,DC=ansible,DC=test' -Properties nTSecurityDescriptor
+          $Ansible.Result = @(
+              $unit.nTSecurityDescriptor.Access |
+                  Where-Object { "$($_.IdentityReference)" -eq 'ANSIBLE\Rule Test' -or $_.AccessControlType -eq 1 } |
+                  ForEach-Object {
+                      $type = "$($_.AccessControlType) $($_.ActiveDirectoryRights) $($_.ObjectType)"
+                      "$type $($_.InheritanceType) $($_.InheritedObjectType)"
+                  } | Sort-Object
+          )
+      register: read_check
+
+    - name: Add the rules
+      zollo.windows.ad_access_rule: *rules
+      register: add
+
+    - name: Read the rules
+      ansible.windows.win_powershell: *read
+      register: read_add
+
+    - name: Add the rules again
+      zollo.windows.ad_access_rule: *rules
+      register: add_again
+
+    # Windows merges this with the rule for the same group and class.
+    - name: Add one more right
+      zollo.windows.ad_access_rule: &more
+        path: "{{ unit }}"
+        rules:
+          - account: ANSIBLE\Rule Test
+            rights: ReadProperty
+            object_type: bf967a86-0de6-11d0-a285-00aa003049e2
+        domain_server: ansible.test
+        domain_username: ANSIBLE\{{ ansible_user }}
+        domain_password: "{{ ansible_password }}"
+      register: more
+
+    - name: Add one more right again
+      zollo.windows.ad_access_rule: *more
+      register: more_again
+
+    - name: Remove one of the merged rights
+      zollo.windows.ad_access_rule: &less
+        path: "{{ unit }}"
+        rules:
+          - account: ANSIBLE\Rule Test
+            rights: DeleteChild
+            object_type: computer
+        state: absent
+      register: less
+
+    - name: Remove one of the merged rights again
+      zollo.windows.ad_access_rule: *less
+      register: less_again
+
+    - name: Read the rules after the removal
+      ansible.windows.win_powershell: *read
+      register: read_less
+
+    - name: Remove the rules
+      zollo.windows.ad_access_rule:
+        <<: *rules
+        state: absent
+      register: remove
+
+    - name: Read the rules at the end
+      ansible.windows.win_powershell: *read
+      register: read_remove
+
+    - name: Check the results
+      ansible.builtin.assert:
+        that:
+          - add_check is changed
+          - add_check.diff.before != add_check.diff.after
+          - read_check.result == []
+          - add is changed
+          - add.distinguished_name == unit
+          - read_add.result == expected
+          - add_again is not changed
+          - more is changed
+          - more_again is not changed
+          - less is changed
+          - less_again is not changed
+          - "'Allow CreateChild, ReadProperty bf967a86-0de6-11d0-a285-00aa003049e2 None ' ~ empty in read_less.result"
+          - remove is changed
+          - read_remove.result == ['Allow ReadProperty bf967a86-0de6-11d0-a285-00aa003049e2 None ' ~ empty]
+      vars:
+        empty: 00000000-0000-0000-0000-000000000000
+        expected:
+          - "Allow CreateChild, DeleteChild bf967a86-0de6-11d0-a285-00aa003049e2 None {{ empty }}"
+          - Allow ExtendedRight 00299570-246d-11d0-a768-00aa006e0529 Descendents bf967aba-0de6-11d0-a285-00aa003049e2
+          - "Deny WriteProperty bf967950-0de6-11d0-a285-00aa003049e2 None {{ empty }}"
+  always:
+    - name: Remove the organizational unit
+      microsoft.ad.ou:
+        name: Rules
+        path: DC=ansible,DC=test
+        state: absent
+
+    - name: Remove the group
+      microsoft.ad.group:
+        name: Rule Test
+        state: absent

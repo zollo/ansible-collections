@@ -1,0 +1,57 @@
+---
+- name: Install WSUS
+  ansible.windows.win_feature:
+    name: [UpdateServices, UpdateServices-WidDB]
+    include_management_tools: true
+  register: __wsus_feature
+
+- name: Restart to complete the installation
+  ansible.windows.win_reboot:
+  when: __wsus_feature.reboot_required
+
+- name: Create the content folder
+  ansible.windows.win_file:
+    path: "{{ wsus_content_path }}"
+    state: directory
+
+- name: Create the database
+  ansible.windows.win_command:
+    argv:
+      - C:\Program Files\Update Services\Tools\WsusUtil.exe
+      - postinstall
+      - CONTENT_DIR={{ wsus_content_path }}
+    creates: "{{ wsus_content_path }}\\WsusContent"
+
+- name: Configure the server
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/configure.ps1') }}"
+    parameters:
+      UpstreamServer: "{{ wsus_upstream_server | default('') }}"
+      UpstreamPort: "{{ wsus_upstream_port }}"
+      UpstreamTls: "{{ wsus_upstream_tls }}"
+      Replica: "{{ wsus_replica }}"
+      Languages: "{{ wsus_languages }}"
+      ClientSideTargeting: "{{ wsus_client_side_targeting }}"
+      SyncAutomatically: "{{ wsus_sync_automatically }}"
+      SyncTime: "{{ wsus_sync_time }}"
+      SyncsPerDay: "{{ wsus_syncs_per_day }}"
+      ComputerGroups: "{{ [] if wsus_replica else wsus_computer_groups }}"
+      Email: "{{ wsus_email | default({}) }}"
+      QueueLength: "{{ wsus_app_pool_queue_length }}"
+      PrivateMemory: "{{ wsus_app_pool_private_memory }}"
+    error_action: stop
+
+# Ansible skips this in check mode.
+- name: Download the list of products and classifications, and select from it
+  ansible.windows.win_powershell:
+    script: "{{ lookup('ansible.builtin.file', role_path ~ '/files/catalog.ps1') }}"
+    parameters:
+      Classifications: "{{ wsus_classifications }}"
+      Products: "{{ wsus_products }}"
+      ApprovalRules: "{{ wsus_approval_rules }}"
+      Timeout: "{{ wsus_catalog_timeout }}"
+    error_action: stop
+    depth: 4
+  async: "{{ wsus_catalog_timeout + 600 }}"
+  poll: 15
+  when: not wsus_replica

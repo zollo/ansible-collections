@@ -1,0 +1,93 @@
+---
+argument_specs:
+  main:
+    short_description: Install a Windows DNS server and manage its zones and records
+    description: ['Install the DNS server role of Windows, and manage its zones and records.']
+    author: [Joe Zollo (@zollo)]
+    version_added: 1.0.0
+    options:
+      dns_server_zone_type:
+        description: Type of a zone that does not set its own.
+        type: str
+        choices: [primary, secondary, stub, forwarder]
+        default: primary
+      dns_server_zone_replication:
+        description: Replication of a zone that does not set its own. none keeps it in a file.
+        type: str
+        choices: [forest, domain, legacy, none]
+        default: none
+      dns_server_zones:
+        description: Zones.
+        type: list
+        elements: dict
+        default: []
+        options:
+          name:
+            description: Name.
+            type: str
+            required: true
+          type:
+            description: Type.
+            type: str
+            choices: [primary, secondary, stub, forwarder]
+          replication:
+            description: Replication.
+            type: str
+            choices: [forest, domain, legacy, none]
+          dynamic_update:
+            description: Dynamic updates.
+            type: str
+            choices: [secure, none, nonsecureandsecure]
+          dns_servers:
+            description: Servers to forward to or to copy from.
+            type: list
+            elements: str
+          forwarder_timeout:
+            description: Timeout of a forwarder, in seconds.
+            type: int
+          state:
+            description: Whether the zone exists.
+            type: str
+            choices: [absent, present]
+      dns_server_record_ttl:
+        description: Time to live of a record that does not set its own, in seconds.
+        type: int
+        default: 3600
+      dns_server_records:
+        description: Records.
+        type: list
+        elements: dict
+        default: []
+        options:
+          zone:
+            description: Zone.
+            type: str
+            required: true
+          name:
+            description: Name in the zone.
+            type: str
+            required: true
+          type:
+            description: Type.
+            type: str
+            choices: [A, AAAA, CNAME, NS, PTR, SRV, TXT]
+          value:
+            description: Values.
+            type: list
+            elements: str
+          ttl:
+            description: Time to live, in seconds.
+            type: int
+          port:
+            description: Port of an SRV record.
+            type: int
+          priority:
+            description: Priority of an SRV record.
+            type: int
+          weight:
+            description: Weight of an SRV record.
+            type: int
+          state:
+            description: Whether the record exists.
+            type: str
+            choices: [absent, present]

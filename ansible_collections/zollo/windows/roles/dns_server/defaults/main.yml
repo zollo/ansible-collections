@@ -1,0 +1,16 @@
+---
+dns_server_zone_type: primary
+# Use forest, domain or legacy on a domain controller, to keep the zones in Active Directory.
+dns_server_zone_replication: none
+dns_server_zones: []
+# - name: example.com
+#   dynamic_update: secure
+# - name: partner.example.com
+#   type: forwarder
+#   dns_servers: [192.0.2.53]
+dns_server_record_ttl: 3600
+dns_server_records: []
+# - zone: example.com
+#   name: www
+#   type: A
+#   value: [192.0.2.80]

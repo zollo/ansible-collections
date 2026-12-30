@@ -1,0 +1,25 @@
+---
+smb_share_state: present
+# Required: the name of the share and the folder on the server.
+# smb_share_name: data
+# smb_share_path: D:\Data
+smb_share_description: ""
+
+# Permissions of the share. Windows also checks the permissions of the folder.
+smb_share_full: []
+smb_share_change: []
+smb_share_read: []
+smb_share_deny: []
+
+# Whether users also see the files and folders that they cannot open.
+smb_share_list: false
+smb_share_caching_mode: Manual
+smb_share_encrypt: false
+
+# Permissions of the folder.
+smb_share_folder_permissions: []
+# - account: EXAMPLE\Staff
+#   rights: Modify
+
+# Whether the state absent removes the folder with everything in it.
+smb_share_remove_folder: false

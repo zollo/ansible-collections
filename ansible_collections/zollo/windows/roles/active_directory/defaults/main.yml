@@ -1,0 +1,26 @@
+---
+active_directory_state: domain_controller
+active_directory_reboot_timeout: 1200
+
+# Required, except with the state member_server.
+# active_directory_domain_name: example.com
+# active_directory_safe_mode_password: "{{ vault_safe_mode_password }}"
+
+# Required with the states domain_controller and member_server.
+# active_directory_admin_username: administrator@example.com
+# active_directory_admin_password: "{{ vault_admin_password }}"
+
+# Required with the state member_server.
+# active_directory_local_admin_password: "{{ vault_local_admin_password }}"
+
+# Windows chooses these when they are not set.
+# active_directory_netbios_name: EXAMPLE
+# active_directory_site: Default-First-Site-Name
+# active_directory_database_path: D:\NTDS
+# active_directory_log_path: D:\NTDS
+# active_directory_sysvol_path: D:\SYSVOL
+# active_directory_install_dns: true
+# active_directory_dns_delegation: false
+# active_directory_domain_mode: Win2025
+# active_directory_forest_mode: Win2025
+# active_directory_media_path: D:\Media

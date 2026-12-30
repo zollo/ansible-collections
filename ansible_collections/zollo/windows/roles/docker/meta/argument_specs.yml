@@ -1,0 +1,39 @@
+---
+argument_specs:
+  main:
+    short_description: Install, configure and remove Docker Engine on Windows Server
+    description:
+      - Install Docker Engine on Windows Server from the packages of Docker, write its configuration and download
+        images. Or remove it.
+    author: [Joe Zollo (@zollo)]
+    version_added: 1.0.0
+    options:
+      docker_state:
+        description: present or absent.
+        type: str
+        choices: [absent, present]
+        default: present
+      docker_version:
+        description: Version of Docker Engine.
+        type: str
+        default: 29.10.2
+      docker_download_url:
+        description: URL of the zip file.
+        type: str
+      docker_install_path:
+        description: Folder of the program.
+        type: str
+        default: C:\Program Files\Docker
+      docker_daemon_config:
+        description: Content of daemon.json.
+        type: dict
+        default: {}
+      docker_images:
+        description: Images to download.
+        type: list
+        elements: str
+        default: []
+      docker_remove_data:
+        description: Whether absent also removes the images, containers and volumes in C:\ProgramData\docker.
+        type: bool
+        default: false

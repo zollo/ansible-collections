@@ -1,0 +1,90 @@
+---
+argument_specs:
+  main:
+    short_description: Share a folder over SMB, with its permissions
+    description: ['Create a folder, set its permissions and share it over SMB, or stop sharing it.']
+    author: [Joe Zollo (@zollo)]
+    version_added: 1.0.0
+    options:
+      smb_share_state:
+        description: present or absent.
+        type: str
+        choices: [absent, present]
+        default: present
+      smb_share_name:
+        description: Name of the share.
+        type: str
+        required: true
+      smb_share_path:
+        description: Folder on the server.
+        type: str
+        required: true
+      smb_share_description:
+        description: Description of the share.
+        type: str
+        default: ''
+      smb_share_full:
+        description: Accounts with full access to the share.
+        type: list
+        elements: str
+        default: []
+      smb_share_change:
+        description: Accounts with read and write access to the share.
+        type: list
+        elements: str
+        default: []
+      smb_share_read:
+        description: Accounts with read access to the share.
+        type: list
+        elements: str
+        default: []
+      smb_share_deny:
+        description: Accounts without access to the share.
+        type: list
+        elements: str
+        default: []
+      smb_share_list:
+        description: Whether users also see the files and folders that they cannot open.
+        type: bool
+        default: false
+      smb_share_caching_mode:
+        description: Which files clients can keep offline.
+        type: str
+        choices: [BranchCache, Documents, Manual, None, Programs]
+        default: Manual
+      smb_share_encrypt:
+        description: Whether the share requires SMB encryption.
+        type: bool
+        default: false
+      smb_share_folder_permissions:
+        description: Permissions to add to the folder or to remove from it.
+        type: list
+        elements: dict
+        default: []
+        options:
+          account:
+            description: Account.
+            type: str
+            required: true
+          rights:
+            description: Rights, such as Modify.
+            type: str
+            required: true
+          type:
+            description: Whether to allow or deny.
+            type: str
+            choices: [allow, deny]
+          inherit:
+            description: Inheritance flags.
+            type: str
+          propagation:
+            description: Propagation flags.
+            type: str
+          state:
+            description: Whether the permission exists.
+            type: str
+            choices: [absent, present]
+      smb_share_remove_folder:
+        description: Whether absent also removes the folder with everything in it.
+        type: bool
+        default: false

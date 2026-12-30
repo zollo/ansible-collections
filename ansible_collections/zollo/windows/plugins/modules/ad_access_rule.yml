@@ -1,0 +1,127 @@
+# Copyright: (c) 2026, Joe Zollo (@zollo)
+# GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+DOCUMENTATION:
+  module: ad_access_rule
+  short_description: Manage access rules of an Active Directory object
+  version_added: 1.0.0
+  description:
+    - Add and remove access rules in the discretionary access control list of an Active Directory object.
+    - The module only changes the explicit rules that you list, and keeps all others.
+  requirements:
+    - The C(ActiveDirectory) PowerShell module, which is part of the Active Directory management tools
+  options:
+    path:
+      description:
+        - The distinguished name or the GUID of the object.
+      type: str
+      required: true
+    rules:
+      description:
+        - The access rules to add or remove.
+      type: list
+      elements: dict
+      required: true
+      suboptions:
+        account:
+          description:
+            - The account that the rule is for, as a name or a SID.
+          type: str
+          required: true
+        rights:
+          description:
+            - The rights that the rule controls, such as V(ReadProperty), V(CreateChild) or V(GenericAll).
+            - The names are those of the .NET type C(System.DirectoryServices.ActiveDirectoryRights).
+          type: list
+          elements: str
+          required: true
+        access:
+          description:
+            - Whether the rule allows or denies the rights. Windows evaluates the rules that deny first.
+          type: str
+          choices: [allow, deny]
+          default: allow
+        inheritance:
+          description:
+            - Which objects the rule applies to.
+            - V(None) is this object only, and V(All) is this object and everything below it.
+            - V(Children) and V(Descendents) leave out the object itself. V(Children) and V(SelfAndChildren) stop one
+              level below it.
+          type: str
+          choices: [All, Children, Descendents, None, SelfAndChildren]
+          default: None
+        object_type:
+          description:
+            - The attribute, the class of child objects or the extended right that the rule is about.
+            - Use a name or a GUID.
+            - Without it, the rule is about all of them.
+          type: str
+        inherited_object_type:
+          description:
+            - The class of the objects that inherit the rule, as a name or a GUID. Without it, every class does.
+            - The module ignores it when O(rules[].inheritance=None).
+          type: str
+    state:
+      description:
+        - V(present) adds the rights that are missing.
+        - V(absent) removes the rights from the rules, and keeps other rights of the same rule.
+      type: str
+      choices: [absent, present]
+      default: present
+
+    domain_server:
+      description:
+        - The domain or domain controller to use. The default is the domain of the host where the module runs.
+      type: str
+
+    domain_username:
+      description:
+        - The account to use. The default is the account that Ansible connects with.
+      type: str
+    domain_password:
+      description:
+        - The password of O(domain_username).
+      type: str
+  author:
+    - Jordan Borean (@jborean93)
+    - Joe Zollo (@zollo)
+  extends_documentation_fragment:
+    - ansible.builtin.action_common_attributes
+  attributes:
+    check_mode:
+      support: full
+    diff_mode:
+      support: full
+    platform:
+      platforms: windows
+  seealso:
+    - module: microsoft.ad.object
+    - module: microsoft.ad.ou
+
+EXAMPLES: |
+  - name: Let the help desk reset passwords
+    zollo.windows.ad_access_rule:
+      path: OU=Staff,DC=example,DC=com
+      rules:
+        - account: EXAMPLE\HelpDesk
+          rights: ExtendedRight
+          object_type: Reset Password
+          inheritance: Descendents
+          inherited_object_type: user
+
+  - name: Let a group create computers in one organizational unit
+    zollo.windows.ad_access_rule:
+      path: OU=Servers,DC=example,DC=com
+      rules:
+        - account: EXAMPLE\ServerAdmins
+          rights: [CreateChild, DeleteChild]
+          object_type: computer
+
+RETURN:
+  distinguished_name:
+    description: The distinguished name of the object.
+    type: str
+    returned: success
+    sample: OU=Staff,DC=example,DC=com
