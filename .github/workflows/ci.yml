@@ -31,8 +31,16 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - run: pip install pre-commit
+      - run: pip install pre-commit ansible-core
+      # ansible-lint checks the tasks of the roles against these. From GitHub, as in windows.yml.
+      - name: Install the collections that the roles use
+        run: >-
+          ansible-galaxy collection install --no-deps --collections-path .
+          git+https://github.com/ansible-collections/ansible.windows.git,3.10.0
+          git+https://github.com/ansible-collections/microsoft.ad.git,1.12.1
       - run: pre-commit run --all-files --show-diff-on-failure
+        env:
+          ANSIBLE_COLLECTIONS_PATH: ${{ github.workspace }}
 
   test:
     needs: discover
